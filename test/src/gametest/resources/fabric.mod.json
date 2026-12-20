@@ -9,13 +9,15 @@
    "amaguri.lego.test.CellGameTest",
    "amaguri.lego.test.WorldGameTest",
    "amaguri.lego.test.GuideGameTest",
-   "amaguri.lego.test.PressGameTest"
+   "amaguri.lego.test.PressGameTest",
+   "amaguri.lego.test.IntegrationGameTest"
   ],
   "fabric-client-gametest": [
    "amaguri.lego.test.CellShotsClientGameTest",
    "amaguri.lego.test.WorldShotsClientGameTest",
    "amaguri.lego.test.GuideShotsClientGameTest",
-   "amaguri.lego.test.PressShotsClientGameTest"
+   "amaguri.lego.test.PressShotsClientGameTest",
+   "amaguri.lego.test.IntegrationShotsClientGameTest"
   ]
  },
  "depends": {
