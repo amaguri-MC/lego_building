@@ -22,8 +22,9 @@ final class GuideRenderer {
 	private GuideRenderer() {}
 
 	static final double RANGE = 48;
-	private static final float FILL_A = 0.35f;
-	private static final float UPPER_A = 0.13f;
+	/** 面 1 枚の不透明度（箱は表と裏の面が重なって見えるので、見た目はおよそ 0.35）。 */
+	private static final float FILL_A = 0.12f;
+	private static final float UPPER_A = 0.045f;
 	private static final float EDGE = 0.03f;
 
 	/** カメラ基準の頂点を出す小道具。 */
@@ -55,6 +56,25 @@ final class GuideRenderer {
 			for (double y : ys) for (double z : zs) box(x0 - t, y - t, z - t, x1 + t, y + t, z + t, argb);
 			for (double x : xs) for (double z : zs) box(x - t, y0 + t, z - t, x + t, y1 - t, z + t, argb);
 			for (double x : xs) for (double y : ys) box(x - t, y - t, z0 + t, x + t, y + t, z1 - t, argb);
+		}
+
+		/** 細い線（a→b）。向きによらず見えるよう、直交する 2 枚の細い四角形。 */
+		void line(double[] a, double[] b, double t, int argb) {
+			double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (len < 1e-9) return;
+			dx /= len; dy /= len; dz /= len;
+			// p1 = d × 上（d が縦なら X 軸）
+			double px = -dz, py = 0, pz = dx;
+			double pl = Math.sqrt(px * px + pz * pz);
+			if (pl < 1e-6) { px = 1; py = 0; pz = 0; pl = 1; }
+			px /= pl; pz /= pl;
+			double qx = dy * pz - dz * py, qy = dz * px - dx * pz, qz = dx * py - dy * px;
+			for (int k = 0; k < 2; k++) {
+				double ox = (k == 0 ? px : qx) * t, oy = (k == 0 ? py : qy) * t, oz = (k == 0 ? pz : qz) * t;
+				quad(new double[] {a[0] - ox, a[1] - oy, a[2] - oz}, new double[] {b[0] - ox, b[1] - oy, b[2] - oz},
+						new double[] {b[0] + ox, b[1] + oy, b[2] + oz}, new double[] {a[0] + ox, a[1] + oy, a[2] + oz}, argb);
+			}
 		}
 
 		/** 地面に沿った縦の帯（a→b、それぞれの高さから h 上まで）。 */
@@ -115,8 +135,15 @@ final class GuideRenderer {
 				drawPiece(o, p, argb(p.color().rgb(), FILL_A), argb(lighten(p.color().rgb(), 0.45f), 0.9f), true);
 			}
 			if (fn != null) {
-				int rgb = lighten(fn.color().rgb(), 0.25f + 0.35f * pulse);
-				drawPiece(o, fn, argb(rgb, 0.45f + 0.35f * pulse), argb(0xFFFFFF, 0.6f + 0.4f * pulse), true);
+				int rgb = lighten(fn.color().rgb(), 0.2f + 0.3f * pulse);
+				drawPiece(o, fn, argb(rgb, 0.16f + 0.14f * pulse), argb(0xFFFFFF, 0.55f + 0.45f * pulse), true);
+				// 目印: 少し大きい白い枠と、上に立つ光の柱
+				double e = 0.06;
+				o.edges(fn.x() - e, fn.y3() / 3.0 - e, fn.z() - e, fn.x() + fn.sx() + e, fn.topY3() / 3.0 + e, fn.z() + fn.sz() + e,
+						EDGE * 0.6f, argb(0xFFFFFF, 0.25f + 0.5f * pulse));
+				double mx = fn.x() + fn.sx() / 2.0, mz = fn.z() + fn.sz() / 2.0, top = fn.topY3() / 3.0;
+				double w = 0.07, lift = 0.25 + 0.2 * pulse;
+				o.box(mx - w, top + lift, mz - w, mx + w, top + lift + 1.4, mz + w, argb(0xFFFFFF, 0.35f + 0.4f * pulse));
 			}
 			for (Piece p : ff) drawPiece(o, p, argb(0xFF2020, 0.12f), argb(0xFF3030, 0.95f), true);
 		});
@@ -134,11 +161,68 @@ final class GuideRenderer {
 	}
 
 	private static void drawPiece(Out o, Piece p, int fill, int edge, boolean outline) {
+		String id = p.type().id();
+		if (id.startsWith("slope_")) {
+			drawSlope(o, p, id.startsWith("slope_inv_"), fill, edge, outline);
+			return;
+		}
 		double e = 0.004;
 		double x0 = p.x() + e, y0 = p.y3() / 3.0 + e, z0 = p.z() + e;
 		double x1 = p.x() + p.sx() - e, y1 = p.topY3() / 3.0 - e, z1 = p.z() + p.sz() - e;
 		o.box(x0, y0, z0, x1, y1, z1, fill);
 		if (outline) o.edges(x0, y0, z0, x1, y1, z1, EDGE * 0.5f, edge);
+	}
+
+	/**
+	 * スロープ（向きが分かる斜めの形）。部品の中の座標 (u, v, 高さ) の断面（v-高さ）を u 方向に押し出す。
+	 * スロープ: v=0 の列の上が斜め（−v 側へ下る、下にプレート 1 枚分）。逆スロープ: v=0 の列の下が斜め。
+	 */
+	private static void drawSlope(Out o, Piece p, boolean inverted, int fill, int edge, boolean outline) {
+		int a = p.type().w(), b = p.type().d();
+		double h = p.h() / 3.0, t = 1 / 3.0, e = 0.004;
+		double[][] prof = inverted
+				? new double[][] {{1, 0}, {b, 0}, {b, h}, {0, h}, {0, h - t}}
+				: new double[][] {{0, 0}, {b, 0}, {b, h}, {1, h}, {0, t}};
+		int n = prof.length;
+		double[][] p0 = new double[n][], p1 = new double[n][];
+		for (int i = 0; i < n; i++) {
+			p0[i] = local(p, a, b, e, prof[i][0], prof[i][1]);
+			p1[i] = local(p, a, b, a - e, prof[i][0], prof[i][1]);
+		}
+		// 両端の断面（凸なので扇形に三角形へ）
+		for (int i = 1; i + 1 < n; i++) {
+			o.quad(p0[0], p0[i], p0[i + 1], p0[i + 1], fill);
+			o.quad(p1[0], p1[i], p1[i + 1], p1[i + 1], fill);
+		}
+		// 押し出した面
+		for (int i = 0; i < n; i++) {
+			int j = (i + 1) % n;
+			o.quad(p0[i], p0[j], p1[j], p1[i], fill);
+		}
+		if (outline) {
+			double lt = EDGE * 0.5;
+			for (int i = 0; i < n; i++) {
+				int j = (i + 1) % n;
+				o.line(p0[i], p0[j], lt, edge);
+				o.line(p1[i], p1[j], lt, edge);
+				o.line(p0[i], p1[i], lt, edge);
+			}
+		}
+	}
+
+	/** 部品の中の座標 (u, v, 高さ) → 世界（CONTRACT §2 の rot の式を連続座標にしたもの）。 */
+	private static double[] local(Piece p, int a, int b, double u, double v, double y) {
+		double e = 0.004;
+		v = Math.max(e, Math.min(b - e, v));
+		y = Math.max(e, Math.min(p.h() / 3.0 - e, y));
+		double x, z;
+		switch (Math.floorMod(p.rot(), 4)) {
+			case 1 -> { x = b - v; z = u; }
+			case 2 -> { x = a - u; z = b - v; }
+			case 3 -> { x = v; z = a - u; }
+			default -> { x = u; z = v; }
+		}
+		return new double[] {p.x() + x, p.y3() / 3.0 + y, p.z() + z};
 	}
 
 	// ---- 候補の枠 ----

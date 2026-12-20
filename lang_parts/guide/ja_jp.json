@@ -44,5 +44,8 @@
  "legobuild.guide.color.blue": "青",
  "legobuild.guide.color.light_blue": "水色",
  "legobuild.guide.color.water": "水",
- "legobuild.guide.color.sand_green": "くすみ緑"
+ "legobuild.guide.color.sand_green": "くすみ緑",
+ "legobuild.guide.type.slope": "%sスロープ",
+ "legobuild.guide.type.slope_inv": "%s逆スロープ",
+ "legobuild.guide.type.arch": "%sアーチ"
 }

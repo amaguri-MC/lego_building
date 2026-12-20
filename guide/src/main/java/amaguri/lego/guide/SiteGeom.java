@@ -2,6 +2,7 @@ package amaguri.lego.guide;
 
 import amaguri.lego.core.Blueprint;
 import amaguri.lego.core.Piece;
+import amaguri.lego.core.PieceType;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,9 +48,28 @@ public record SiteGeom(int sizeX, int sizeZ, int sizeY3, int facing, int minX, i
 		return new SiteGeom(sizeX, sizeZ, sizeY3, f, (int) Math.floor(cx - nfx / 2.0), y0, (int) Math.floor(cz - nfz / 2.0));
 	}
 
-	/** 設計図の部品 1 個を世界の座標へ（id はそのまま）。正方形の部品は rot=0 にそろえる。 */
+	/** 左右対称な部品（ブロック・プレート）か。rot2=rot0、rot3=rot1 とみなせる。 */
+	public static boolean symmetric(PieceType t) {
+		String id = t.id();
+		return id.startsWith("brick_") || id.startsWith("plate_");
+	}
+
+	/** 向きをそろえる（左右対称なら 0/1、さらに正方形なら 0）。比較と表示の両方で使う。 */
+	public static int normRot(PieceType t, int rot) {
+		int r = Math.floorMod(rot, 4);
+		if (symmetric(t)) {
+			r &= 1;
+			if (t.w() == t.d()) r = 0;
+		}
+		return r;
+	}
+
+	/**
+	 * 設計図の部品 1 個を世界の座標へ（id はそのまま）。向きは rot + facing（mod 4）、位置は部品の占める箱ごと回す。
+	 * 左右対称な部品の向きは normRot でそろえる。
+	 */
 	public Piece toWorld(Piece p) {
-		int x = p.x(), z = p.z(), rot = p.rot();
+		int x = p.x(), z = p.z();
 		int sx = p.sx(), sz = p.sz();
 		int SX = sizeX, SZ = sizeZ;
 		for (int i = 0; i < facing; i++) {
@@ -59,9 +79,8 @@ public record SiteGeom(int sizeX, int sizeZ, int sizeY3, int facing, int minX, i
 			z = nz;
 			int t = sx; sx = sz; sz = t;
 			t = SX; SX = SZ; SZ = t;
-			rot = 1 - rot;
 		}
-		if (p.type().w() == p.type().d()) rot = 0;
+		int rot = normRot(p.type(), p.rot() + facing);
 		return new Piece(p.id(), p.type(), p.color(), minX + x, oy3() + p.y3(), minZ + z, rot);
 	}
 

@@ -10,7 +10,10 @@ public final class Names {
 
 	/** 「2x4ブロック」「1x2プレート」 */
 	public static Component type(PieceType t) {
-		return Component.translatable(t.isPlate() ? "legobuild.guide.type.plate" : "legobuild.guide.type.brick", t.w() + "x" + t.d());
+		String id = t.id();
+		String kind = id.startsWith("slope_inv_") ? "slope_inv" : id.substring(0, Math.max(0, id.indexOf('_')));
+		String size = id.substring(Math.min(id.length(), kind.length() + 1));
+		return Component.translatable("legobuild.guide.type." + kind, size);
 	}
 
 	/** 「茶」 */

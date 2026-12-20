@@ -67,11 +67,11 @@ public final class Site {
 				&& y31 >= geom.oy3() && p.y3() < geom.oy3() + Math.max(bp.sizeY3(), 1);
 	}
 
-	/** 世界の部品 w が設計図の部品 i に合うか。 */
+	/** 世界の部品 w が設計図の部品 i に合うか（左右対称な部品は rot2=rot0、スロープ等は向きも一致）。 */
 	public boolean matches(int i, Piece w) {
 		Piece g = pieces.get(i);
 		return w.type() == g.type() && w.color() == g.color() && w.x() == g.x() && w.y3() == g.y3() && w.z() == g.z()
-				&& (g.type().w() == g.type().d() || w.rot() == g.rot());
+				&& SiteGeom.normRot(w.type(), w.rot()) == g.rot();
 	}
 
 	/** 世界の部品に合う設計図の番号。無ければ -1。 */
