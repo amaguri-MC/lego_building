@@ -29,6 +29,9 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /** guide の見た目のスクショ（ja_jp）: 草原で site → confirm の前後、ガイド表示中（金閣寺）、HUD。 */
 public class GuideShotsClientGameTest implements FabricClientGameTest {
+	/** 見比べ用のスクショ名（直す前 before / 後 after）。 */
+	private static final String SHOT_TAG = "before";
+
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
 		java.util.concurrent.CompletableFuture<Void> reload = ctx.computeOnClient(mc -> {
@@ -113,12 +116,17 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 			sp.getConnection().waitForChunksRender(6000);
 			shot(ctx, "guide_2c_flattened_corner");
 
-			// 4 割ほど組んだところ
+			// 1/3 ほど組み、次の部品がこげ茶（屋根の段）になるまで進める
 			Piece next = sp.getServer().computeOnServer(server -> {
 				ServerLevel lv = server.overworld();
 				Site s = Sites.site(lv);
-				int n = s.total() * 2 / 5;
-				for (int i = 0; i < n; i++) {
+				int n = s.total() / 3;
+				int i = 0;
+				for (; i < n; i++) {
+					Piece p = s.pieces.get(i);
+					LegoApi.WORLD.place(lv, null, p.type(), p.color(), p.x(), p.y3(), p.z(), p.rot());
+				}
+				for (; i < s.total() && s.next() < s.total() && s.pieces.get(s.next()).color() != LegoColor.DARK_BROWN; i++) {
 					Piece p = s.pieces.get(i);
 					LegoApi.WORLD.place(lv, null, p.type(), p.color(), p.x(), p.y3(), p.z(), p.rot());
 				}
@@ -131,10 +139,15 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 			shot(ctx, "guide_3_guide");
 			if (next != null) {
 				double nx = next.x() + next.sx() / 2.0, ny = next.y3() / 3.0, nz = next.z() + next.sz() / 2.0;
-				view(sp, nx + 5, ny + 5, nz + 6, nx, ny, nz);
-				ctx.waitTicks(30);
-				sp.getConnection().waitForChunksRender(6000);
-				shot(ctx, "guide_4_next_hud");
+				// 近く・中くらい・遠く（約 40 ブロック）から、次の部品を見る
+				double[][] cams = {{5, 5, 6}, {12, 10, 14}, {24, 18, 28}};
+				String[] names = {"near", "mid", "far"};
+				for (int k = 0; k < 3; k++) {
+					view(sp, nx + cams[k][0], ny + cams[k][1], nz + cams[k][2], nx, ny, nz);
+					ctx.waitTicks(30);
+					sp.getConnection().waitForChunksRender(6000);
+					shot(ctx, "guide_4_" + SHOT_TAG + "_" + names[k]);
+				}
 			}
 			// 保存→読み直しの前の様子
 			int[] b = sp.getServer().computeOnServer(server -> {
