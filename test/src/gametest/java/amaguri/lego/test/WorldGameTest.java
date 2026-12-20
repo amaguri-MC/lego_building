@@ -242,6 +242,7 @@ public class WorldGameTest {
 		ensureCells();
 		ServerLevel level = helper.getLevel();
 		BlockPos o = helper.absolutePos(new BlockPos(0, 1, 0));
+		clear(level, o, 10, 36, 10);
 		for (int dx = 0; dx < 10; dx++) for (int dz = 0; dz < 10; dz++) W.placeBaseplate(level, o.offset(dx, 0, dz));
 		int base = (o.getY() + 1) * 3;
 		PieceType t = T("plate_2x2");
@@ -252,8 +253,13 @@ public class WorldGameTest {
 			int k = even ? 5 : 4, off = even ? 0 : 1;
 			for (int i = 0; i < k && n < 2000; i++)
 				for (int j = 0; j < k && n < 2000; j++) {
-					Piece p = W.place(level, null, t, cols[(layer + i + j) % cols.length], o.getX() + off + 2 * i, base + layer, o.getZ() + off + 2 * j, 0);
-					helper.assertTrue(p != null, "置けるはず（層 " + layer + "）");
+					int px = o.getX() + off + 2 * i, pz = o.getZ() + off + 2 * j, py = base + layer;
+					Piece p = W.place(level, null, t, cols[(layer + i + j) % cols.length], px, py, pz, 0);
+					if (p == null) {
+						BlockPos bp = new BlockPos(px, Math.floorDiv(py, 3), pz);
+						helper.fail("置けるはず（層 " + layer + "） " + bp + " " + level.getBlockState(bp) + " loaded=" + level.isLoaded(bp)
+								+ " occ=" + W.pieceAt(level, px, py, pz));
+					}
 					n++;
 				}
 			layer++;
