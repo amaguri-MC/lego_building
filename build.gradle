@@ -6,7 +6,7 @@ plugins {
 //   core/   … MC非依存の中核（物理・設計図）
 //   src/    … 入口・api（担当どうしの約束）・fabric.mod.json
 //   world/  … レゴ部品のブロック・アイテム・置く/壊す・崩れる演出
-//   render/ … レゴの描画・モデル（client）
+//   cell/   … レゴのマスのブロック・描画・モデル
 //   guide/  … 設計図・ガイド表示・整地・コマンド
 //   press/  … レゴ加工機
 //   lang_parts/<担当>/*.json … 言語ファイルの断片（ビルド時にまとめる）
@@ -26,12 +26,12 @@ def langOut = layout.buildDirectory.dir("generated/lang")
 
 sourceSets {
 	main {
-		java.srcDirs 'core/src/main/java', 'world/src/main/java', 'guide/src/main/java', 'press/src/main/java'
-		resources.srcDirs 'world/src/main/resources', 'guide/src/main/resources', 'press/src/main/resources', langOut
+		java.srcDirs 'core/src/main/java', 'cell/src/main/java', 'world/src/main/java', 'guide/src/main/java', 'press/src/main/java'
+		resources.srcDirs 'cell/src/main/resources', 'world/src/main/resources', 'guide/src/main/resources', 'press/src/main/resources', langOut
 	}
 	client {
-		java.srcDirs 'world/src/client/java', 'render/src/client/java', 'guide/src/client/java', 'press/src/client/java'
-		resources.srcDirs 'render/src/client/resources', 'guide/src/client/resources', 'press/src/client/resources'
+		java.srcDirs 'world/src/client/java', 'cell/src/client/java', 'guide/src/client/java', 'press/src/client/java'
+		resources.srcDirs 'cell/src/client/resources', 'guide/src/client/resources', 'press/src/client/resources'
 	}
 }
 

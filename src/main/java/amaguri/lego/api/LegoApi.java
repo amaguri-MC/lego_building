@@ -45,6 +45,14 @@ public final class LegoApi {
 		boolean isBaseplate(ServerLevel level, BlockPos pos);
 	}
 
+	/** 持ち主: cell（render 担当）。レゴのマスのブロック（legobuild:lego_cell）を読み書きする。world が呼ぶ。 */
+	public interface Cells {
+		/** そのブロック位置のマスを data にする。data が全部空なら空気に戻す。既存のブロックが空気/置き換え可/lego_cell 以外なら false。 */
+		boolean write(ServerLevel level, BlockPos pos, CellRenderData data);
+		/** lego_cell でなければ CellRenderData.EMPTY。 */
+		CellRenderData read(ServerLevel level, BlockPos pos);
+	}
+
 	/** 持ち主: guide。world が呼ぶ。既定は何もしない。 */
 	public interface Guide {
 		/** 部品アイテムを使ったとき、ガイドの部品に吸着させたい場合はその置き場所（Piece の id は 0）を返す。無ければ null。 */
@@ -54,6 +62,7 @@ public final class LegoApi {
 	}
 
 	public static Pieces PIECES;
+	public static Cells CELLS;
 	public static World WORLD;
 	public static Guide GUIDE = new Guide() {};
 }

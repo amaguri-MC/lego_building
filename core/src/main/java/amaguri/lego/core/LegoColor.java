@@ -10,7 +10,7 @@ public enum LegoColor {
     DARK_RED("dark_red", 0x720E0F),
     ORANGE("orange", 0xFE8A18),
     YELLOW("yellow", 0xF2CD37),
-    GOLD("gold", 0xBB9A4F),
+    GOLD("gold", 0xD9A82E),
     TAN("tan", 0xE4CD9E),
     BROWN("brown", 0x582A12),
     DARK_BROWN("dark_brown", 0x352100),

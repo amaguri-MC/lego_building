@@ -16,7 +16,7 @@ Java パッケージ: `amaguri.lego`。MC に依存しない中核は `amaguri.l
 
 ## 3. 色 `LegoColor`（id と RGB 固定）
 white F4F4F4 / light_gray A0A5A9 / dark_gray 6C6E68 / black 1B2A34 / red C91A09 / dark_red 720E0F /
-orange FE8A18 / yellow F2CD37 / gold BB9A4F（パールゴールド）/ tan E4CD9E / brown 582A12（レディッシュブラウン）/
+orange FE8A18 / yellow F2CD37 / gold D9A82E（金閣寺の金。明るめ）/ tan E4CD9E / brown 582A12（レディッシュブラウン）/
 dark_brown 352100 / green 237841 / dark_green 184632 / blue 0055BF / light_blue 5A93DB / water 7DBFDD / sand_green A0BCAC
 （18色。順番もこの通り。index 0..17）
 
@@ -60,3 +60,21 @@ amaguri.lego.core.Blueprint   // JSON 読み書き（依存ライブラリ無し
 amaguri.lego.core.tools.Validate // main: 設計図を順に置いて崩れた最初の番号・重なり・統計(個数/種類/色)を出す
 ```
 地面は `GroundQuery` で渡す（設計図の検査では y3==0 の全面を CLUTCH）。
+
+## 7. MOD 側の担当と約束（26.2 Fabric）
+フォルダ＝担当。自分のフォルダ・`lang_parts/<担当>/`・自分の gametest クラスだけ触る。担当間は `amaguri.lego.api.LegoApi` だけを通す（司令塔が管理）。
+mixin が要るときは `<担当>/src/.../resources/legobuild_<担当>.mixins.json` を作り、fabric.mod.json の "mixins" に 1 行足す（ここだけ共有ファイルを触ってよい）。
+
+| 担当 | フォルダ | 持ち物 |
+|---|---|---|
+| cell | cell/ | ブロック `legobuild:lego_cell`＋BlockEntity（CellRenderData を保存・同期・当たり判定）、`LegoApi.CELLS`、描画（チャンクに焼く）、部品アイテム 20 種と基礎板のモデル・テクスチャ |
+| world | world/ | 部品アイテム 20 種（`legobuild:<type.id()>`）・基礎板ブロック `legobuild:baseplate`・クリエタブ、`LegoApi.PIECES/WORLD`、置く/壊す/物理（core.Physics）/崩れる演出、自由に置くときの置き場所の予告表示（client） |
+| guide | guide/ | 設計図の読み込み・`/lego` コマンド・建設地（整地＋基礎板を自動で敷く）・ガイドの半透明表示・HUD・吸着（`LegoApi.GUIDE`）・進み具合 |
+| press | press/ | レゴ加工機 `legobuild:lego_press`（ブロック→色の近いレゴ部品） |
+
+共通の決まり:
+- 画面の文字は日本語。en_us にも同じ日本語を入れる。
+- 部品アイテムの色: データ部品 `legobuild:color`（LegoColor の id 文字列）を正とし、見た目の色付けのため `minecraft:dyed_color` も同じ RGB で付ける。名前は「2x4ブロック（茶）」「1x2プレート（金）」の形。色の日本語名: 白・明るい灰・暗い灰・黒・赤・暗い赤・オレンジ・黄・金・ベージュ・茶・こげ茶・緑・深緑・青・水色・水・くすみ緑（§3 の順）。
+- 地面（GroundQuery）: 部品の底 y3 が 3 の倍数のとき、真下のブロック（blockY = y3/3 - 1）が baseplate → CLUTCH、lego_cell 以外で上面が固い（isFaceSturdy UP）→ REST、それ以外 NONE。
+- 換算: レゴ加工機は ブロック 1 個 = 24 単位（単位 = 1 ポッチ × 1 プレート分。2x4 ブロック 1 個 = 24 単位）。設定で変えられる。
+- 数値・見た目の判断に迷ったら、勝手に決めず「不確かな点」に書く。

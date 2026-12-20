@@ -1,18 +1,24 @@
 {
-	"schemaVersion": 1,
-	"id": "legobuild-test",
-	"version": "1.0.0",
-	"name": "3c_Lego Building Tests",
-	"environment": "*",
-	"entrypoints": {
-		"fabric-gametest": [
-			"amaguri.lego.test.WorldGameTest",
-			"amaguri.lego.test.GuideGameTest",
-			"amaguri.lego.test.PressGameTest"
-		],
-		"fabric-client-gametest": [
-			"amaguri.lego.test.ShotsClientGameTest"
-		]
-	},
-	"depends": { "legobuild": "*" }
+ "schemaVersion": 1,
+ "id": "legobuild-test",
+ "version": "1.0.0",
+ "name": "3c_Lego Building Tests",
+ "environment": "*",
+ "entrypoints": {
+  "fabric-gametest": [
+   "amaguri.lego.test.CellGameTest",
+   "amaguri.lego.test.WorldGameTest",
+   "amaguri.lego.test.GuideGameTest",
+   "amaguri.lego.test.PressGameTest"
+  ],
+  "fabric-client-gametest": [
+   "amaguri.lego.test.CellShotsClientGameTest",
+   "amaguri.lego.test.WorldShotsClientGameTest",
+   "amaguri.lego.test.GuideShotsClientGameTest",
+   "amaguri.lego.test.PressShotsClientGameTest"
+  ]
+ },
+ "depends": {
+  "legobuild": "*"
+ }
 }
