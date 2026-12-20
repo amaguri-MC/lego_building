@@ -1,0 +1,5 @@
+{"format":1,"id":"sample_bad_order","name":"見本(順番が悪い)","size":[1,6,8],
+ "pieces":[
+["brick_1x1","red",0,0,0,0],
+["brick_1x8","blue",0,3,0,0]
+]}

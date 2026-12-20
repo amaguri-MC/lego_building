@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "legobuild",
+	"version": "${version}",
+	"name": "3c_Lego Building",
+	"description": "設計図のガイドどおりにレゴを組み立てる。組む順番を間違えると崩れる。",
+	"authors": ["amaguri-MC"],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["amaguri.lego.LegoMod"],
+		"client": ["amaguri.lego.client.LegoClient"]
+	},
+	"depends": {"fabricloader": ">=0.20.1", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*"}
+}

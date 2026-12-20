@@ -1,0 +1,7 @@
+.gradle/
+build/
+*/build/
+run/
+*/run/
+core/out/
+__pycache__/

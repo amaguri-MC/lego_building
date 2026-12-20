@@ -1,0 +1,5 @@
+{"format":1,"id":"sample_overlap","name":"見本(重なり)","size":[4,6,4],
+ "pieces":[
+["brick_2x2","red",0,0,0,0],
+["brick_2x2","blue",1,0,1,0]
+]}

@@ -1,0 +1,10 @@
+{"format":1,"id":"sample_ok","name":"見本(OK)","size":[4,12,4],
+ "pieces":[
+["brick_2x4","red",0,0,0,0],
+["brick_2x4","red",2,0,0,0],
+["brick_2x4","blue",0,3,0,1],
+["brick_2x4","blue",0,3,2,1],
+["plate_2x4","yellow",0,6,0,1],
+["plate_2x4","yellow",0,6,2,1],
+["brick_1x1","white",0,7,0,0]
+]}
