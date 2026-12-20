@@ -113,11 +113,11 @@ public class PressGameTest {
 
 	@GameTest
 	public void colors(GameTestHelper helper) {
-		List<LegoColor> white = PressColors.candidates(new ItemStack(Items.WHITE_WOOL));
+		List<LegoColor> white = PressColors.candidates(new ItemStack(Items.WOOL.white()));
 		helper.assertTrue(white.size() == 3 && has(white, LegoColor.WHITE), "白い羊毛 → white が候補: " + white);
 		List<LegoColor> gold = PressColors.candidates(new ItemStack(Items.GOLD_BLOCK));
 		helper.assertTrue(has(gold, LegoColor.GOLD), "金ブロック → gold が候補: " + gold);
-		for (Item it : new Item[] {Items.SAND, Items.HAY_BLOCK, Items.YELLOW_WOOL, Items.YELLOW_CONCRETE}) {
+		for (Item it : new Item[] {Items.SAND, Items.HAY_BLOCK, Items.WOOL.yellow(), Items.CONCRETE.yellow()}) {
 			List<LegoColor> l = PressColors.candidates(new ItemStack(it));
 			helper.assertTrue(has(l, LegoColor.GOLD) && l.size() == 3, it + " は gold も候補: " + l);
 		}

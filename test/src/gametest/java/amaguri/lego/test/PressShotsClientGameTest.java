@@ -64,7 +64,7 @@ public class PressShotsClientGameTest implements FabricClientGameTest {
 				PressBlockEntity be = level.getBlockEntity(p.blockPosition().offset(0, 0, 3), PressInit.BLOCK_ENTITY).orElseThrow();
 				p.openMenu(be);
 			});
-			ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("PressScreen"), 600);
+			ctx.waitFor(mc -> mc.gui.screen() != null && mc.gui.screen().getClass().getSimpleName().equals("PressScreen"), 600);
 			ctx.waitTicks(10);
 			ctx.takeScreenshot("press_2_empty");
 
@@ -93,7 +93,7 @@ public class PressShotsClientGameTest implements FabricClientGameTest {
 			});
 			ctx.waitTicks(20);
 			ctx.takeScreenshot("press_4_after");
-			ctx.runOnClient(mc -> mc.setScreen(null));
+			ctx.runOnClient(mc -> mc.gui.setScreen(null));
 		} finally {
 			if (old == null) LegoApi.PIECES = null;
 		}
