@@ -4,7 +4,8 @@
 - 石段（light_gray）
 - 1 層目: tan/white の壁、brown の柱と梁
 - 2 層目・3 層目: gold
-- 各層の屋根: dark_brown のプレートを段々に外へずらして軒を張り出し、角を 1 段反り上げる。上は寄棟で内へ。
+- 各層の屋根: dark_brown。薄い軒（プレート）を張り出して四隅を反り上げ、上はスロープで寄棟（上ほど急）。
+- 実物の比率に寄せて縦長（建物の幅：高さ ≒ 1：1）
 - 屋根のてっぺんに金の鳳凰
 """
 import os
@@ -14,8 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import Voxels, pack, order, write_json, size_of  # noqa: E402
 
 SX, SZ = 40, 32
-SY3 = 120
+SY3 = 36 * 3
 ROOF = "dark_brown"
+F1H, F2H, F3H = 6, 5, 5          # 各層の壁の高さ（ブロック）
+ROOF2 = (2, 2, 1, 1)             # 屋根 2 の段ごとの縮み（上ほど急）
+ROOF3 = (2, 1, 1, 1)
 
 
 class Rect:
@@ -50,38 +54,7 @@ def fill_shape(v, base, y3, pred, color=None):
             v.set(x, y3, z, color or ROOF)
 
 
-def roof(v, base, y3, top, E=4, steep_after=99):
-    """薄い軒（プレート 2 枚）を E マス張り出し、四隅を 2 プレート反り上げ、上は寄棟で top へ。
-    隅は 1 枚ごとに斜めへ 1 マスしか伸ばせない（2 幅の部品で支えるため）ので、隅だけ後から上の段で伸ばす＝反り。
-    返り値: 次の y3。"""
-    fill_shape(v, base, y3, lambda ox, oz: ox <= 1 and oz <= 1)                                   # 桁
-    fill_shape(v, base, y3 + 1, lambda ox, oz: (ox <= E and oz <= 1) or (ox <= 0 and oz <= E))       # 軒 1 枚目（隅のマスを取り合わないよう Z 側は 1 列細く）
-    fill_shape(v, base, y3 + 2, lambda ox, oz: (ox <= E and oz <= 2) or (ox <= 2 and oz <= E))       # 軒 2 枚目
-    fill_shape(v, base, y3 + 3, lambda ox, oz: 2 <= ox <= E and 2 <= oz <= E and min(ox, oz) <= 3)  # 反り 1
-    fill_shape(v, base, y3 + 4, lambda ox, oz: E - 1 <= ox <= E and E - 1 <= oz <= E)              # 反り 2
-    fill_shape(v, base, y3 + 5, lambda ox, oz: ox == E and oz == E)                               # 反り 3（先端）
-    y = y3 + 2
-    # 寄棟（屋根の本体）: 軒より 2 マス内側から、1 枚ごとに 1 マスずつ内へ
-    cur = base.grow(E - 2)
-    n = 0
-    while True:
-        fill(v, cur, y, ROOF)
-        y += 1
-        n += 1
-        if n > steep_after:  # 上の方は 2 枚ごとに内へ（急な勾配＝反りの曲線）
-            fill(v, cur, y, ROOF)
-            y += 1
-        nx0 = min(cur.x0 + 1, top.x0)
-        nz0 = min(cur.z0 + 1, top.z0)
-        nx1 = max(cur.x1 - 1, top.x1)
-        nz1 = max(cur.z1 - 1, top.z1)
-        if (nx0, nz0, nx1, nz1) == (cur.x0, cur.z0, cur.x1, cur.z1):
-            break
-        cur = Rect(nx0, nz0, nx1, nz1)
-    return y
-
-
-def walls(v, r, y3, nblocks, pillar, panel, beam, inner, step=3, low_panel=None, window=None, win_rows=()):
+def walls(v, r, y3, nblocks, pillar, panel, beam, inner, step=3, low_panel=None, window=None, win_rows=(), grid=6):
     """外周に柱（pillar）と壁（panel）、最上段は梁（beam）。中は inner で埋める。"""
     for by in range(nblocks):
         y = y3 + by * 3
@@ -90,7 +63,9 @@ def walls(v, r, y3, nblocks, pillar, panel, beam, inner, step=3, low_panel=None,
             edge_x = x in (r.x0, r.x1 - 1)
             edge_z = z in (r.z0, r.z1 - 1)
             if not (edge_x or edge_z):
-                v.set(x, y, z, inner, 3)
+                # 中: 一番上の段だけ全面、下の段は仕切り壁の格子（6 マスおき）だけ
+                if top or (x - r.x0) % grid == 0 or (z - r.z0) % grid == 0:
+                    v.set(x, y, z, inner, 3)
                 continue
             if top:
                 c = beam
@@ -131,8 +106,9 @@ def slope_run(fixed, side, r, y3, color=ROOF):
         u += n
 
 
-def roof_slope(v, fixed, base, y3, top, E=4):
-    """スロープ屋根の案: 軒（プレート）は同じ。本体はスロープを 1 段ごとに 2 マス内へ。"""
+def roof_slope(v, fixed, base, y3, top, E=4, shrink=(2,)):
+    """屋根: 薄い軒（プレート）を E マス張り出し、四隅を反り上げる。本体はスロープを段ごとに
+    shrink[i] マス内へ（2 は緩く、1 は 45° の急な勾配。上ほど 1 にして反りの曲線にする）。"""
     fill_shape(v, base, y3, lambda ox, oz: ox <= 1 and oz <= 1)
     fill_shape(v, base, y3 + 1, lambda ox, oz: (ox <= E and oz <= 1) or (ox <= 0 and oz <= E))
     fill_shape(v, base, y3 + 2, lambda ox, oz: (ox <= E and oz <= 2) or (ox <= 2 and oz <= E))
@@ -141,10 +117,24 @@ def roof_slope(v, fixed, base, y3, top, E=4):
     fill_shape(v, base, y3 + 5, lambda ox, oz: ox == E and oz == E)
     fill(v, base.grow(E - 2), y3 + 2, ROOF)
     y = y3 + 3
+    # 段ごとの四角を先に決める
+    rects = [base.grow(E - 2)]
+    i = 0
+    while (rects[-1].x0, rects[-1].z0, rects[-1].x1, rects[-1].z1) != (top.x0, top.z0, top.x1, top.z1):
+        c = rects[-1]
+        st = shrink[min(i, len(shrink) - 1)]
+        i += 1
+        nx0 = min(c.x0 + st, top.x0)
+        nz0 = min(c.z0 + st, top.z0)
+        rects.append(Rect(nx0, nz0, c.x1 - (nx0 - c.x0), c.z1 - (nz0 - c.z0)))
+    nlay = len(rects) - 1
     cur = base.grow(E - 2)
+    i = 0
     while (cur.x0, cur.z0, cur.x1, cur.z1) != (top.x0, top.z0, top.x1, top.z1):
-        nx0 = min(cur.x0 + 2, top.x0)
-        nz0 = min(cur.z0 + 2, top.z0)
+        st = shrink[min(i, len(shrink) - 1)]
+        i += 1
+        nx0 = min(cur.x0 + st, top.x0)
+        nz0 = min(cur.z0 + st, top.z0)
         nxt = Rect(nx0, nz0, cur.x1 - (nx0 - cur.x0), cur.z1 - (nz0 - cur.z0))
         sx_ = nx0 - cur.x0
         sz_ = nz0 - cur.z0
@@ -156,8 +146,8 @@ def roof_slope(v, fixed, base, y3, top, E=4):
             edge_z = oz < 2 and sz_ > 0
             if (edge_x and oz >= 2) or (edge_z and ox >= 2):
                 continue  # スロープの場所
-            last = (nxt.x0, nxt.z0, nxt.x1, nxt.z1) == (top.x0, top.z0, top.x1, top.z1)
-            if not last and min(ox, oz) >= 6:
+            last = i >= nlay - 1   # 最後の 2 段は中まで詰める（上の床を支える）
+            if not last and min(ox, oz) >= 2 + 2 * max(shrink):
                 continue  # 中は空ける（次の段の外周 4 列だけ支える）
             v.set(x, y, z, ROOF, 3)
         if sz_ > 0:
@@ -190,7 +180,7 @@ def phoenix(fixed, cx, cz, y):
     return y + 10
 
 
-def build(style="step"):
+def build():
     v = Voxels(SX, SY3, SZ)
     fixed = []
     cx, cz = 19, 12
@@ -212,14 +202,15 @@ def build(style="step"):
     stone = ctr(cx, cz, 13, 10)
     fill(v, stone, 0, "light_gray", 3)
     y = 3
-    rf = roof if style == "step" else (lambda v_, b_, y_, t_, **kw: roof_slope(v_, fixed, b_, y_, t_, E=kw.get("E", 4)))
-    # --- 1 層目（4 ブロック）
+    def rf(v_, b_, y_, t_, **kw):
+        return roof_slope(v_, fixed, b_, y_, t_, **kw)
+    # --- 1 層目（6 ブロック）
     f1 = ctr(cx, cz, 11, 8)
-    y = walls(v, f1, y, 4, "brown", "white", "brown", "tan", step=3, low_panel="tan")
+    y = walls(v, f1, y, F1H, "brown", "white", "brown", "tan", step=4, low_panel="tan")
     # --- 屋根 1（裳階）→ 2 層目（縁側の床まで）
     f2 = ctr(cx, cz, 10, 7)
     veranda = f2.grow(1)
-    y = rf(v, f1, y, veranda)
+    y = rf(v, f1, y, veranda, E=4, shrink=(1,))
     # 縁側の床（brown）と手すり（gold の柱＋上の横木）
     fill(v, veranda, y, "brown")
     y += 1
@@ -231,33 +222,30 @@ def build(style="step"):
             if (ex and ez) or along % 2 == 0:
                 v.set(x, y, z, "gold", 3)
             v.set(x, y + 3, z, "gold", 1)
-    # --- 2 層目（4 ブロック、金）
-    y = walls(v, f2, y, 4, "gold", "gold", "gold", "gold", step=3)
+    # --- 2 層目（金）
+    y = walls(v, f2, y, F2H, "gold", "gold", "gold", "gold", step=3)
     # --- 屋根 2 → 3 層目
     f3 = ctr(cx, cz, 5, 5)
-    y = rf(v, f2, y, f3, steep_after=7)
+    y = rf(v, f2, y, f3, E=4, shrink=ROOF2)
     # --- 3 層目（金の壁に黒い縦の窓）
-    y = walls(v, f3, y, 3, "gold", "gold", "gold", "gold", step=3, window="black", win_rows=(0, 1))
+    y = walls(v, f3, y, F3H, "gold", "gold", "gold", "gold", step=3, window="black", win_rows=tuple(range(F3H - 1)), grid=3)
     # --- 屋根 3（宝形）→ てっぺん（3x3）
     apex = ctr(cx, cz, 1, 1)
-    y = rf(v, f3, y, apex, E=3, steep_after=5)
+    y = rf(v, f3, y, apex, E=3, shrink=ROOF3)
     # --- 鳳凰（金）
     y = phoenix(fixed, cx, cz, y)
     return v, fixed, y
 
 
 def main():
-    style = sys.argv[1] if len(sys.argv) > 1 else "step"
-    bid = "kinkakuji" if style == "step" else "kinkakuji_slope"
-    name = "金閣寺" if style == "step" else "金閣寺（スロープ屋根）"
-    v, fixed, top = build(style)
+    v, fixed, top = build()
     log = []
     pieces, dropped = pack(v, log, fixed=fixed)
     pieces = order(pieces)
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
-        os.path.dirname(__file__), f"../../src/main/resources/data/legobuild/blueprints/{bid}.json")
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.path.dirname(__file__), "../../src/main/resources/data/legobuild/blueprints/kinkakuji.json")
     sz = size_of(pieces)
-    write_json(out, bid, name, pieces, [SX, sz[1], SZ])
+    write_json(out, "kinkakuji", "金閣寺", pieces, [SX, sz[1], SZ])
     print(f"部品 {len(pieces)} 個 / 大きさ {size_of(pieces)} (高さ {sz[1] / 3:.1f}) / 取りこぼし {dropped}")
     for l in log:
         print("  ", l)
