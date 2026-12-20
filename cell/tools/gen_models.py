@@ -82,6 +82,30 @@ def stud_elements(cx, cz, y, s, tint, tex_uv_full=False):
     return out
 
 
+def round_stud(cx, cz, y, s, strips=8):
+    """ポッチ 1 個 = lego_cell と同じ円柱（半径 0.3・高さ 0.17）を、Z 方向に切った細い箱を並べて近似する。
+    箱どうしは重ならない（上面が同じ高さで重なるとちらついて、ひび割れたように見えるため）。
+    上面の uv は位置そのまま（無地の所）、横は無地の帯。"""
+    rad = 0.3 * s
+    h = STUD_H * s
+    out = []
+    for i in range(strips):
+        za = -rad + 2 * rad * i / strips
+        zb = -rad + 2 * rad * (i + 1) / strips
+        zm = (za + zb) / 2
+        hw = math.sqrt(max(0.0, rad * rad - zm * zm))
+        x0, x1, z0, z1 = cx - hw, cx + hw, cz + za, cz + zb
+        fs = {
+            "up": {"texture": "#all", "uv": [r(x0), r(z0), r(x1), r(z1)]},
+            "north": {"texture": "#all", "uv": [r(x0), 5, r(x1), r(5 + h)]},
+            "south": {"texture": "#all", "uv": [r(x0), 5, r(x1), r(5 + h)]},
+            "east": {"texture": "#all", "uv": [r(z0), 5, r(z1), r(5 + h)]},
+            "west": {"texture": "#all", "uv": [r(z0), 5, r(z1), r(5 + h)]},
+        }
+        out.append({"from": [r(x0), r(y), r(z0)], "to": [r(x1), r(y + h), r(z1)], "faces": fs})
+    return out
+
+
 def box(x0, y0, z0, x1, y1, z1, uv_full=True):
     return {"from": [r(x0), r(y0), r(z0)], "to": [r(x1), r(y1), r(z1)], "faces": faces(True, uv_full)}
 
@@ -198,15 +222,11 @@ def main():
             }
         })
 
-    # 基礎板（緑の板 + 上面のポッチ 1 個）
+    # 基礎板（緑の板 + 上面のポッチ 1 個。lego_cell と同じ円柱）
     s = 16.0
     elems = [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
         d: {"texture": "#all", "uv": [0, 0, 16, 16], "cullface": d} for d in ("north", "south", "east", "west", "up", "down")}}]
-    for e in stud_elements(8, 8, 16, s, False):
-        for f in e["faces"].values():
-            f["uv"] = [5, 5, 11, 11]
-        del e["faces"]["down"]
-        elems.append(e)
+    elems += round_stud(8, 8, 16, s)
     write("models/block/baseplate.json", {
         "parent": "minecraft:block/block",
         "textures": {"all": "legobuild:block/baseplate", "particle": "legobuild:block/baseplate"},

@@ -76,6 +76,10 @@ public class FnShotsClientGameTest implements FabricClientGameTest {
 			look(sp, ox + 9.5, oy + 2.6, oz + 5.0, ox + 9.5, oy + 1.4, oz + 2.0);
 			settle(ctx, sp);
 			shot(ctx, "fn_1_lineup_close2");
+			// 基礎板のポッチを近くから（lego_cell と同じ円柱に見えるか）
+			look(sp, ox + 1.5, oy + 2.1, oz + 5.2, ox + 1.5, oy + 1.05, oz + 3.0);
+			settle(ctx, sp);
+			shot(ctx, "fn_7_baseplate_close");
 
 			// ---- レゴの家（屋根なし）の中に置く ----
 			int[] h = sp.getServer().computeOnServer(server -> {

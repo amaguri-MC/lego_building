@@ -15,6 +15,7 @@ public final class FnInit {
 	public static void init() {
 		FnBlocks.register();
 		LegoApi.FUNCTIONAL = FnLogic.INSTANCE;
+		FnPoi.register();
 
 		ResourceKey<CreativeModeTab> lego = ResourceKey.create(Registries.CREATIVE_MODE_TAB, FnBlocks.id("lego"));
 		CreativeModeTabEvents.modifyOutputEvent(lego).register(out -> {

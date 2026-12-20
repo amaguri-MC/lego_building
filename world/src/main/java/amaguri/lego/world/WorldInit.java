@@ -31,6 +31,9 @@ public final class WorldInit {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> LegoWorldImpl.flushAllDrops(server.getAllLevels()));
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> LegoWorldImpl.forgetAll());
 		ServerTickEvents.END_LEVEL_TICK.register(LegoWorldImpl::tick);
+		// 機能ブロックの部品とブロックの食い違いを、チャンクを読んだ後の tick で掃除する
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_LOAD.register(
+				(level, chunk, fresh) -> LegoWorldImpl.onChunkLoad(level, chunk.getPos().pack()));
 
 		// lego_cell を左クリック → 狙った段の部品を丸ごと壊す（ブロックとしては壊さない）
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> {

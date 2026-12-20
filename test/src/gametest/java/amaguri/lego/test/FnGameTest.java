@@ -379,6 +379,108 @@ public class FnGameTest {
 		});
 	}
 
+	// ---- ベッドが崩れたときの数（4 方向 × サバイバル/クリエ） ----
+
+	/** 浮いたベッドを置いて崩す。サバイバルで置いたものは 1 個、クリエは 0 個だけ戻る。 */
+	private static void bedCase(GameTestHelper helper, Direction facing, boolean paid) {
+		ServerLevel level = helper.getLevel();
+		BlockPos foot = helper.absolutePos(new BlockPos(3, 5, 3)), head = foot.relative(facing);
+		BlockState b = FnBlocks.BED.defaultBlockState().setValue(BedBlock.FACING, facing);
+		level.setBlock(foot, b.setValue(BedBlock.PART, BedPart.FOOT), 3);
+		level.setBlock(head, b.setValue(BedBlock.PART, BedPart.HEAD), 3);
+		if (paid) amaguri.lego.fn.FnLogic.register(level, foot, level.getBlockState(foot), true);
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(level.getBlockState(foot).isAir() && level.getBlockState(head).isAir(), "浮いたベッドは 2 マスとも落ちる");
+			helper.assertTrue(fnAt(level, foot) == null && fnAt(level, head) == null, "部品も消える");
+			helper.runAfterDelay(42, () -> {
+				helper.assertValueEqual(countItems(level, foot, FnBlocks.BED_ITEM, 10), paid ? 1 : 0,
+						facing + (paid ? " サバイバル: 1 個だけ戻る" : " クリエ: 戻らない") + where(level, foot, FnBlocks.BED_ITEM));
+				helper.succeed();
+			});
+		});
+	}
+
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsNorthSurvival(GameTestHelper h) { bedCase(h, Direction.NORTH, true); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsSouthSurvival(GameTestHelper h) { bedCase(h, Direction.SOUTH, true); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsEastSurvival(GameTestHelper h) { bedCase(h, Direction.EAST, true); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsWestSurvival(GameTestHelper h) { bedCase(h, Direction.WEST, true); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsNorthCreative(GameTestHelper h) { bedCase(h, Direction.NORTH, false); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsSouthCreative(GameTestHelper h) { bedCase(h, Direction.SOUTH, false); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsEastCreative(GameTestHelper h) { bedCase(h, Direction.EAST, false); }
+	@GameTest(maxTicks = 100, padding = 16) public void bedFallsWestCreative(GameTestHelper h) { bedCase(h, Direction.WEST, false); }
+
+	// ---- 村人がレゴのベッドを家にする ----
+
+	@GameTest(maxTicks = 1200)
+	public void villagerTakesLegoBedAsHome(GameTestHelper helper) {
+		for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+		BlockPos foot = new BlockPos(3, 2, 4), head = foot.north();
+		BlockState b = FnBlocks.BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+		helper.setBlock(foot, b.setValue(BedBlock.PART, BedPart.FOOT));
+		helper.setBlock(head, b.setValue(BedBlock.PART, BedPart.HEAD));
+		BlockPos headAbs = helper.absolutePos(head);
+		helper.assertTrue(net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(helper.getLevel().getBlockState(headAbs))
+				.map(hh -> hh.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME)).orElse(false), "頭の側は家（HOME）の POI");
+		var v = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, new BlockPos(1, 2, 1));
+		helper.succeedWhen(() -> {
+			helper.assertTrue(helper.getLevel().getPoiManager().existsAtPosition(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME, headAbs),
+					"POI として登録される");
+			var home = v.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME);
+			helper.assertTrue(home.isPresent() && home.get().pos().equals(headAbs), "村人がレゴのベッドを家にする: " + home);
+		});
+	}
+
+	// ---- ブロックと部品の食い違い ----
+
+	@GameTest(maxTicks = 100)
+	public void replaceFunctionalReRegisters(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos o = helper.absolutePos(new BlockPos(2, 1, 2));
+		clear(level, o, 1, 4, 1);
+		level.setBlock(o, Blocks.STONE.defaultBlockState(), 3);
+		BlockPos p = o.above();
+		level.setBlock(p, FnBlocks.CHEST.defaultBlockState(), 3);
+		helper.assertTrue(fnAt(level, p) != null && fnAt(level, p).type() == T("fn_chest"), "チェストの部品");
+		level.setBlock(p, FnBlocks.FURNACE.defaultBlockState(), 3);
+		Piece q = fnAt(level, p);
+		helper.assertTrue(q != null && q.type() == T("fn_furnace"), "/setblock でかまどに置き換えると、かまどの部品になる: " + q);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100, padding = 16)
+	public void pieceWithoutBlockGivesNothing(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos at = helper.absolutePos(new BlockPos(3, 5, 3));
+		clear(level, at.below(4), 1, 6, 1);
+		// ブロックが無いのに部品だけ（払った印つき）: 外の道具でブロックだけ消された状態
+		Piece ghost = W().addFunctional(level, T("fn_chest"), LegoColor.BROWN, at.getX(), at.getY() * 3, at.getZ(), 0, true);
+		helper.assertTrue(ghost != null, "部品だけ登録");
+		helper.runAfterDelay(45, () -> {
+			helper.assertTrue(fnAt(level, at) == null, "浮いているので崩れる");
+			helper.assertValueEqual(countItems(level, at, FnBlocks.CHEST_ITEM, 10), 0, "ブロックが無かったのでアイテムは出ない");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void staleSweptOnChunkLoad(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos o = helper.absolutePos(new BlockPos(2, 1, 2));
+		clear(level, o, 1, 4, 1);
+		level.setBlock(o, Blocks.STONE.defaultBlockState(), 3);
+		BlockPos at = o.above();
+		Piece ghost = W().addFunctional(level, T("fn_furnace"), LegoColor.DARK_GRAY, at.getX(), at.getY() * 3, at.getZ(), 0, true);
+		helper.assertTrue(ghost != null, "部品だけ登録（石の上なので崩れない）");
+		helper.runAfterDelay(2, () -> {
+			helper.assertTrue(fnAt(level, at) != null, "まだ残っている");
+			amaguri.lego.world.LegoWorldImpl.onChunkLoad(level, net.minecraft.world.level.ChunkPos.pack(at));
+			helper.runAfterDelay(2, () -> {
+				helper.assertTrue(fnAt(level, at) == null, "チャンクを読んだ後の掃除で消える");
+				helper.succeed();
+			});
+		});
+	}
+
 	// ---- 加工機: 本物 → レゴ版（1:1、増えない） ----
 
 	@GameTest(maxTicks = 100)

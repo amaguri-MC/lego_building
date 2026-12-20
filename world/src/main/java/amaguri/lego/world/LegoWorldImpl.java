@@ -74,10 +74,16 @@ public final class LegoWorldImpl implements LegoApi.World {
 
 	static void forget(ServerLevel level) {
 		CACHE.remove(level);
+		synchronized (LOADED_CHUNKS) {
+			LOADED_CHUNKS.remove(level);
+		}
 	}
 
 	static void forgetAll() {
 		CACHE.clear();
+		synchronized (LOADED_CHUNKS) {
+			LOADED_CHUNKS.clear();
+		}
 		LAST_BREAK.clear();
 	}
 
@@ -346,6 +352,14 @@ public final class LegoWorldImpl implements LegoApi.World {
 		if (oldState.getBlock() != newState.getBlock() && isFunctionalBlock(oldState)) {
 			Piece p = d.structure.occupied(pos.getX(), pos.getY() * 3, pos.getZ());
 			if (p != null && p.type().isFunctional()) INSTANCE.removeInternal(level, p);
+			// 別の機能ブロックへの置き換え（/setblock など）: 新しい方は onPlace のとき古い部品と重なって登録できていない
+			if (isFunctionalBlock(newState)) {
+				try {
+					LegoApi.FUNCTIONAL.onReplaced(level, pos.immutable(), newState);
+				} catch (RuntimeException e) {
+					LOG.error("FUNCTIONAL.onReplaced で失敗", e);
+				}
+			}
 			return;
 		}
 		if (!writing && isLegoCell(oldState) && !isLegoCell(newState)) {
@@ -362,9 +376,40 @@ public final class LegoWorldImpl implements LegoApi.World {
 
 	// ---- tick の終わり ----
 
+	/** 読み込まれたチャンク（機能ブロックの部品とブロックの食い違いを tick で掃除する）。 */
+	private static final Map<ServerLevel, Set<Long>> LOADED_CHUNKS = new IdentityHashMap<>();
+
+	/** チャンク読み込み（コールバックの中では何も書かず、場所を覚えるだけ）。 */
+	public static void onChunkLoad(ServerLevel level, long chunkPos) {
+		synchronized (LOADED_CHUNKS) {
+			LOADED_CHUNKS.computeIfAbsent(level, k -> new java.util.HashSet<>()).add(chunkPos);
+		}
+	}
+
+	/** 読み込まれたチャンクの中の機能ブロックの部品で、ブロックがもう無いもの（外の道具で消された等）を消す。 */
+	private static void sweepFunctional(ServerLevel level, LegoWorldData d) {
+		Set<Long> chunks;
+		synchronized (LOADED_CHUNKS) {
+			chunks = LOADED_CHUNKS.remove(level);
+		}
+		if (chunks == null || chunks.isEmpty() || d.structure.size() == 0) return;
+		List<Piece> stale = new ArrayList<>();
+		for (Piece p : d.structure.pieces()) {
+			if (!p.type().isFunctional()) continue;
+			BlockPos pos = new BlockPos(p.x(), Math.floorDiv(p.y3(), 3), p.z());
+			if (!chunks.contains(net.minecraft.world.level.ChunkPos.pack(pos)) || !level.isLoaded(pos)) continue;
+			if (!isFunctionalBlock(level.getBlockState(pos))) stale.add(p);
+		}
+		for (Piece p : stale) {
+			LOG.info("ブロックが無い機能ブロックの部品を消す: {}", p);
+			INSTANCE.removeInternal(level, p);
+		}
+	}
+
 	static void tick(ServerLevel level) {
 		LegoWorldData d = CACHE.get(level);
 		if (d == null) return;
+		sweepFunctional(level, d);
 		if (!d.lostCells.isEmpty()) processLostCells(level, d);
 		if (!d.pendingTouched.isEmpty()) runPhysics(level, d);
 		if (!d.drops.isEmpty()) processDrops(level, d, false);
@@ -408,18 +453,20 @@ public final class LegoWorldImpl implements LegoApi.World {
 		}
 		writeCells(level, d, blocks);
 		d.setDirty();
-		collapse(level, d, all, paidPieces);
-		// 機能ブロック: ブロックを消して中身を散らす（ブロックのアイテムは上の collapse で払った分だけ出る）
+		// 機能ブロック: ブロックを消して中身を散らす。ブロックが実際にあったものだけ、払った分のアイテムを下の collapse で出す
 		LegoApi.Functional fn = LegoApi.FUNCTIONAL;
-		if (fn != null) {
-			for (Piece p : fnPieces) {
+		for (Piece p : fnPieces) {
+			boolean removed = false;
+			if (fn != null) {
 				try {
-					fn.onCollapsed(level, p);
+					removed = fn.onCollapsed(level, p);
 				} catch (RuntimeException e) {
 					LOG.error("FUNCTIONAL.onCollapsed で失敗", e);
 				}
 			}
+			if (!removed && paidPieces.remove(p)) LOG.info("ブロックが無い機能ブロックの部品が崩れた（アイテムは出さない）: {}", p);
 		}
+		collapse(level, d, all, paidPieces);
 		notifyGuide(level, List.of(), all);
 	}
 

@@ -4,6 +4,8 @@ import amaguri.lego.api.LegoApi;
 import amaguri.lego.core.LegoColor;
 import amaguri.lego.core.Piece;
 import amaguri.lego.core.PieceType;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -105,8 +107,9 @@ public final class FnLogic implements LegoApi.Functional {
 	}
 
 	@Override
-	public void onCollapsed(ServerLevel level, Piece piece) {
+	public boolean onCollapsed(ServerLevel level, Piece piece) {
 		int[] c = piece.worldBottomCells();
+		List<BlockPos> gone = new ArrayList<>();
 		for (int i = 0; i < c.length; i += 3) {
 			BlockPos pos = new BlockPos(c[i], Math.floorDiv(c[i + 1], 3), c[i + 2]);
 			BlockState s = level.getBlockState(pos);
@@ -117,8 +120,20 @@ public final class FnLogic implements LegoApi.Functional {
 				Containers.dropContents(level, pos, ct);
 				ct.clearContent();
 			}
-			level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+			// 隣の形の更新をしない（ベッドの残りの半分が destroyBlock でアイテムになるのを防ぐ）。全部消してから知らせる
+			level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			gone.add(pos);
 		}
+		for (BlockPos pos : gone) {
+			level.updateNeighborsAt(pos, Blocks.AIR);
+			Blocks.AIR.defaultBlockState().updateNeighbourShapes(level, pos, Block.UPDATE_ALL);
+		}
+		return !gone.isEmpty();
+	}
+
+	@Override
+	public void onReplaced(ServerLevel level, BlockPos pos, BlockState state) {
+		register(level, pos, state, false);
 	}
 
 	@Override

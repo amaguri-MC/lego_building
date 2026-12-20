@@ -88,7 +88,9 @@ mixin が要るときは `<担当>/src/.../resources/legobuild_<担当>.mixins.j
 
 機能ブロック（fn と world の約束）:
 - チェスト・作業台・かまど・ベッドは置かれたら fn が `WORLD.addFunctional` で部品（fn_*）として登録する（サバイバルで置いたら paid）。ブロックが消えたら world が部品を消して物理を回す。
-- 崩れたら world が `FUNCTIONAL.onCollapsed`（fn がブロックを消して中身をその場に散らす）を呼び、paid の分だけ `FUNCTIONAL.item` をアイテムとして出す。
+- 崩れたら world が `FUNCTIONAL.onCollapsed`（fn がブロックを消して中身をその場に散らす）を呼び、それが true（ブロックを実際に消した）で paid のものだけ `FUNCTIONAL.item` をアイテムとして出す。
+- 機能ブロックが別の機能ブロックに置き換わったら、world は古い部品を消してから `FUNCTIONAL.onReplaced` を呼ぶ（fn が登録し直す）。チャンクを読んだ後の tick で、ブロックが無い機能ブロックの部品を world が消す。
+- レゴのベッドの頭の側は村人の家（HOME の POI）になる（fn の mixin）。
 - world は機能ブロックを地面（GroundQuery）に数えない・lego_cell に書かない・ガイドに知らせない（`piecesIn` にも含めない）。
 - ドア・たいまつは構造に入れない（バニラどおり、支えが無くなると取れる）。
 - レゴ加工機は本物（チェスト・作業台・かまど・各ベッド・各ドア・たいまつ）を `FUNCTIONAL.legoVersion` で 1:1 にレゴ版へ変える（単位の計算は通さない）。

@@ -312,13 +312,20 @@ def el(fr, to, tex, cull=False, faces=DIRS, rot=None, uvs=None):
     if rot: e["rotation"] = rot
     return e
 
-def studs(top_tex, side_tex):
-    """1x1 のポッチ（丸を 3 つの箱で近似）。上面の uv は世界の位置なので重なっても同じ絵。"""
-    h0, h1 = 16, 18.5
+def studs(top_tex, side_tex, strips=8):
+    """1x1 のポッチ（lego_cell と同じ半径 4.8・高さ 2.72 の円柱を、Z 方向の細い箱で近似。箱どうしは重ねない）。
+    上面の uv は世界の位置なので、丸い明るい筋がつながって見える。"""
+    h0, h1 = 16, 16 + 2.72
+    rad = 4.8
     out = []
-    for (x0, z0, x1, z1) in [(3.5, 5.5, 12.5, 10.5), (5.5, 3.5, 10.5, 12.5), (4.5, 4.5, 11.5, 11.5)]:
-        uvs = {"up": [x0, z0, x1, z1], "north": [x0, 0, x1, 2.5], "south": [x0, 0, x1, 2.5],
-               "east": [z0, 0, z1, 2.5], "west": [z0, 0, z1, 2.5]}
+    for i in range(strips):
+        za = -rad + 2 * rad * i / strips
+        zb = -rad + 2 * rad * (i + 1) / strips
+        zm = (za + zb) / 2
+        hw = (rad * rad - zm * zm) ** 0.5
+        x0, x1, z0, z1 = round(8 - hw, 3), round(8 + hw, 3), round(8 + za, 3), round(8 + zb, 3)
+        uvs = {"up": [x0, z0, x1, z1], "north": [x0, 0, x1, 2.72], "south": [x0, 0, x1, 2.72],
+               "east": [z0, 0, z1, 2.72], "west": [z0, 0, z1, 2.72]}
         tex = {"up": top_tex, "north": side_tex, "south": side_tex, "east": side_tex, "west": side_tex}
         out.append(el([x0, h0, z0], [x1, h1, z1], tex, faces=['up', 'north', 'south', 'east', 'west'], uvs=uvs))
     return out

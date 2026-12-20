@@ -74,8 +74,13 @@ public final class LegoApi {
 	public interface Functional {
 		/** レゴ部品として構造に入る機能ブロック（チェスト・作業台・かまど・ベッド）か。world は地面（GroundQuery）から外す。 */
 		boolean isFunctional(BlockState state);
-		/** 物理で崩れた（部品は構造から消えた後）: ブロックを消し、中身をその場に散らす。ブロックのアイテムは出さない。 */
-		void onCollapsed(ServerLevel level, Piece piece);
+		/**
+		 * 物理で崩れた（部品は構造から消えた後）: ブロックを消し、中身をその場に散らす。ブロックのアイテムは出さない。
+		 * 実際にブロックを消したら true（ブロックがもう無かった＝部品だけ残っていたなら false。world はそのときアイテムを出さない）。
+		 */
+		boolean onCollapsed(ServerLevel level, Piece piece);
+		/** 機能ブロックが別の機能ブロックに置き換わった（world が古い部品を消した後に呼ぶ）: 新しいブロックを部品として登録し直す。 */
+		default void onReplaced(ServerLevel level, BlockPos pos, BlockState state) {}
 		/** 崩れたときに戻るアイテム（world がサバイバルで置いた部品の分だけ出す）。 */
 		ItemStack item(Piece piece);
 		/** レゴ加工機: 本物の品物（チェスト等）1 個に対応するレゴ版 1 個。対象外なら ItemStack.EMPTY。 */
