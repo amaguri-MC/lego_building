@@ -23,8 +23,8 @@ final class GuideRenderer {
 
 	static final double RANGE = 48;
 	/** 面 1 枚の不透明度（箱は表と裏の面が重なって見えるので、見た目はおよそ 0.35）。 */
-	private static final float FILL_A = 0.12f;
-	private static final float UPPER_A = 0.045f;
+	private static final float FILL_A = 0.2f;
+	private static final float UPPER_A = 0.07f;
 	private static final float EDGE = 0.03f;
 
 	/** カメラ基準の頂点を出す小道具。 */

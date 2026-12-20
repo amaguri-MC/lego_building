@@ -139,7 +139,7 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 	private static void shot(ClientGameTestContext ctx, String name) {
 		ctx.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
 		ctx.waitTicks(2);
-		ctx.takeScreenshot(TestScreenshotOptions.of(name).withSize(1600, 900));
+		ctx.takeScreenshot(TestScreenshotOptions.of(name));
 	}
 
 	private static void fly(TestSingleplayerContext sp) {
