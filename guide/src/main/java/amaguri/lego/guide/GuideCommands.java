@@ -30,7 +30,11 @@ public final class GuideCommands {
 				.then(Commands.literal("cancel").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::cancel))
 				.then(Commands.literal("remove").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::remove))
 				.then(Commands.literal("progress").executes(GuideCommands::progress))
-				.then(Commands.literal("materials").executes(GuideCommands::materials)));
+				.then(Commands.literal("materials").executes(GuideCommands::materials))
+				.then(Commands.literal("mode").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.then(Commands.literal("free").executes(c -> mode(c, Site.MODE_FREE)))
+						.then(Commands.literal("layer").executes(c -> mode(c, Site.MODE_LAYER)))
+						.then(Commands.literal("single").executes(c -> mode(c, Site.MODE_SINGLE)))));
 	}
 
 	private static void ok(CommandContext<CommandSourceStack> c, Component m) {
@@ -142,6 +146,16 @@ public final class GuideCommands {
 					layer, Math.max(1, s.bp.sizeY3()), s.leftInLayer()));
 		}
 		return s.doneCount();
+	}
+
+	private static int mode(CommandContext<CommandSourceStack> c, int m) {
+		if (!Sites.setBuildMode(c.getSource().getLevel(), m)) {
+			c.getSource().sendFailure(Component.translatable("legobuild.guide.no_site"));
+			return 0;
+		}
+		c.getSource().sendSuccess(() -> Component.translatable("legobuild.guide.mode.set",
+				Component.translatable("legobuild.guide.mode.name." + m)), true);
+		return 1;
 	}
 
 	private static int materials(CommandContext<CommandSourceStack> c) {

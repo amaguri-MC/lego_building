@@ -19,6 +19,10 @@ import java.util.Map;
 public final class Site {
 	public static final int PHASE_FLATTEN = 0;
 	public static final int PHASE_GUIDE = 1;
+	/** 組み方: 自由（順番は自由、崩れるだけ）/ 段ごと / 1個ずつ。 */
+	public static final int MODE_FREE = 0, MODE_LAYER = 1, MODE_SINGLE = 2;
+	public static final String[] MODE_NAMES = {"free", "layer", "single"};
+	public int buildMode = MODE_FREE;
 
 	public final Blueprint bp;
 	public final SiteGeom geom;

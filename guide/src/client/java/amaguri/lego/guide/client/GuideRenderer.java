@@ -26,7 +26,8 @@ final class GuideRenderer {
 	/** 面 1 枚の不透明度（箱は表と裏の面が重なって見えるので、見た目はおよそ 0.35）。 */
 	private static final float FILL_A = 0.2f;
 	private static final float UPPER_A = 0.07f;
-	private static final float EDGE = 0.03f;
+	/** 輪郭の太さ（半分の値が棒の半径）。 */
+	private static final float EDGE = 0.05f;
 
 	/** カメラ基準の頂点を出す小道具。 */
 	private static final class Out {
@@ -35,6 +36,8 @@ final class GuideRenderer {
 		final double cx, cy, cz;
 		/** 輪郭の太さの倍率。 */
 		float thick = 1;
+		/** 光の値も書く（壁を透かして見せる描画の頂点形式用）。 */
+		boolean light;
 
 		Out(PoseStack.Pose pose, VertexConsumer vc, double cx, double cy, double cz) {
 			this.pose = pose;
@@ -45,7 +48,8 @@ final class GuideRenderer {
 		}
 
 		void v(double x, double y, double z, int argb) {
-			vc.addVertex(pose, (float) (x - cx), (float) (y - cy), (float) (z - cz)).setColor(argb);
+			VertexConsumer c = vc.addVertex(pose, (float) (x - cx), (float) (y - cy), (float) (z - cz)).setColor(argb);
+			if (light) c.setLight(0xF000F0);
 		}
 
 		/** 四角形（表裏両方）。 */
@@ -122,6 +126,7 @@ final class GuideRenderer {
 		GuideNet.CandidatePayload cand = ClientGuide.candidate;
 		boolean showCand = cand != null && cand.show() && dim.equals(cand.dim());
 		if (!site && !showCand) return;
+		drawOverview(ctx, mc, showCand ? cand : null, site && ClientGuide.overview, cx, cy, cz);
 
 		List<Piece> layer = List.of(), upper = List.of(), foreign = List.of();
 		Piece next = null;
@@ -134,38 +139,154 @@ final class GuideRenderer {
 			next = ClientGuide.nextPiece();
 		}
 		float[][] candLines = showCand ? candidateLines(mc, cand) : null;
-		final List<Piece> fl = layer, fu = upper, ff = foreign;
-		final Piece fn = next;
+		final int mode = ClientGuide.mode;
+		boolean hidden = mode == ClientGuide.MODE_HIDDEN;
+		final List<Piece> fl = hidden ? List.of() : layer, fu = hidden ? List.of() : upper, ff = hidden ? List.of() : foreign;
+		final Piece fnn = hidden ? null : next;
 		double time = (System.currentTimeMillis() % 100000L) / 1000.0;
 		float pulse = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 1.1));
+		// ゆっくりの明滅（2.4 秒）
+		float slow = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 2.4));
+		double bob = 0.18 * Math.sin(time * Math.PI * 2 / 1.6);
+		boolean vivid = mode == ClientGuide.MODE_VIVID;
 
 		PoseStack ps = ctx.poseStack();
 		ps.pushPose();
 		ctx.submitNodeCollector().submitCustomGeometry(ps, RenderTypes.debugFilledBox(), (pose, vc) -> {
 			Out o = new Out(pose, vc, cx, cy, cz);
 			if (candLines != null) drawCandidate(o, candLines);
-			for (Piece p : fu) drawPiece(o, p, argb(p.color().rgb(), UPPER_A * boost(p, cx, cy, cz)), 0, false);
+			for (Piece p : fu) {
+				int rgb = vivid ? VIVID_RGB : lighten(p.color().rgb(), 0.35f);
+				drawPiece(o, p, argb(rgb, faceAlpha((vivid ? 0.2f : 0.1f) * boost(p, cx, cy, cz))), 0, false);
+			}
 			for (Piece p : fl) {
-				if (fn != null && p.id() == fn.id()) continue;
+				if (fnn != null && p.id() == fnn.id()) continue;
 				float b = boost(p, cx, cy, cz);
 				o.thick = b;
-				drawPiece(o, p, argb(p.color().rgb(), FILL_A * b), argb(lighten(p.color().rgb(), 0.45f), 0.9f), true);
+				drawPiece(o, p, layerFill(p, vivid, slow, b), layerEdge(vivid, slow), true);
 				o.thick = 1;
 			}
-			if (fn != null) {
-				int rgb = lighten(fn.color().rgb(), 0.2f + 0.3f * pulse);
-				drawPiece(o, fn, argb(rgb, 0.16f + 0.14f * pulse), argb(0xFFFFFF, 0.55f + 0.45f * pulse), true);
-				// 目印: 少し大きい白い枠と、上に立つ光の柱
-				double e = 0.06;
-				o.edges(fn.x() - e, fn.y3() / 3.0 - e, fn.z() - e, fn.x() + fn.sx() + e, fn.topY3() / 3.0 + e, fn.z() + fn.sz() + e,
-						EDGE * 0.6f, argb(0xFFFFFF, 0.25f + 0.5f * pulse));
-				double mx = fn.x() + fn.sx() / 2.0, mz = fn.z() + fn.sz() / 2.0, top = fn.topY3() / 3.0;
-				double w = 0.07, lift = 0.25 + 0.2 * pulse;
-				o.box(mx - w, top + lift, mz - w, mx + w, top + lift + 1.4, mz + w, argb(0xFFFFFF, 0.35f + 0.4f * pulse));
+			if (fnn != null) {
+				float b = boost(fnn, cx, cy, cz);
+				int rgb = vivid ? VIVID_RGB : lighten(fnn.color().rgb(), 0.45f + 0.2f * pulse);
+				o.thick = b * 1.9f;
+				drawPiece(o, fnn, argb(rgb, faceAlpha(Math.min(0.8f, (0.4f + 0.25f * pulse) * Math.min(b, 1.4f)))),
+						argb(NEXT_RGB, 0.75f + 0.25f * pulse), true);
+				o.thick = 1;
+				drawMarker(o, fnn, bob, pulse, b, 1f);
 			}
-			for (Piece p : ff) drawPiece(o, p, argb(0xFF2020, 0.12f), argb(0xFF3030, 0.95f), true);
+			for (Piece p : ff) {
+				o.thick = boost(p, cx, cy, cz) * 1.9f;
+				drawPiece(o, p, argb(0xFF2020, 0.14f), argb(0xFF3030, 0.98f), true);
+				o.thick = 1;
+			}
 		});
+		// 次の 1 個は壁を透かしても薄く見える（深度テストなし）
+		if (fnn != null) {
+			ctx.submitNodeCollector().submitCustomGeometry(ps, RenderTypes.textBackgroundSeeThrough(), (pose, vc) -> {
+				Out o = new Out(pose, vc, cx, cy, cz);
+				o.light = true;
+				float b = boost(fnn, cx, cy, cz);
+				o.thick = b * 1.4f;
+				drawPiece(o, fnn, argb(vivid ? VIVID_RGB : NEXT_RGB, 0.07f), argb(NEXT_RGB, 0.3f), true);
+				o.thick = 1;
+				drawMarker(o, fnn, bob, pulse, b, 0.35f);
+			});
+		}
 		ps.popPose();
+	}
+
+	// ---- 全体像 ----
+
+	private static OverviewMesh candMesh, siteMesh;
+	private static Object candKey;
+	private static int siteVer = -1;
+	private static long lastFpsLog;
+
+	/** 候補中は設計図の全部品を、建設中は H で済みでない全部品を薄く出す。 */
+	private static void drawOverview(LevelRenderContext ctx, Minecraft mc, GuideNet.CandidatePayload cand, boolean siteOverview,
+			double cx, double cy, double cz) {
+		OverviewMesh m = null;
+		if (cand != null) {
+			if (candKey != cand) {
+				candKey = cand;
+				candMesh = OverviewMesh.build(ClientGuide.candPieces, null, 0.22f);
+			}
+			m = candMesh;
+		} else if (siteOverview) {
+			if (siteVer != ClientGuide.version || siteMesh == null) {
+				siteVer = ClientGuide.version;
+				siteMesh = OverviewMesh.build(ClientGuide.pieces, ClientGuide.done, 0.16f);
+			}
+			m = siteMesh;
+		}
+		if (m == null || m.quads == 0) return;
+		final OverviewMesh fm = m;
+		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.debugFilledBox(), (pose, vc) -> {
+			float[] p = fm.pos;
+			float ox = (float) cx, oy = (float) cy, oz = (float) cz;
+			double rx = cx - ox, ry = cy - oy, rz = cz - oz;
+			for (int q = 0; q < fm.quads; q++) {
+				int c = fm.col[q], k = q * 12;
+				for (int i = 0; i < 4; i++) {
+					vc.addVertex(pose, (float) (p[k + i * 3] - ox - rx), (float) (p[k + i * 3 + 1] - oy - ry), (float) (p[k + i * 3 + 2] - oz - rz)).setColor(c);
+				}
+				for (int i = 3; i >= 0; i--) {
+					vc.addVertex(pose, (float) (p[k + i * 3] - ox - rx), (float) (p[k + i * 3 + 1] - oy - ry), (float) (p[k + i * 3 + 2] - oz - rz)).setColor(c);
+				}
+			}
+		});
+		long now = System.currentTimeMillis();
+		if (now - lastFpsLog > 5000) {
+			lastFpsLog = now;
+			LOG.info("全体像: 部品 {}、面 {}、{} fps", m.pieceCount, m.quads, mc.getFps());
+		}
+	}
+
+	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("legobuild/guide");
+
+	static final int VIVID_RGB = 0x5FD8FF;
+	static final int NEXT_RGB = 0xFFD21F;
+
+	/** 箱は表と裏の 2 枚が重なって見えるので、見た目の不透明度 target になる 1 枚の値。 */
+	static float faceAlpha(float target) {
+		target = Math.max(0, Math.min(0.95f, target));
+		return (float) (1 - Math.sqrt(1 - target));
+	}
+
+	/** 今の段のガイドの塗り: 部品の色を白へ 35% 寄せ、0.30〜0.55 でゆっくり明滅（くっきりは水色で濃く）。 */
+	static int layerFill(Piece p, boolean vivid, float slow, float boost) {
+		if (vivid) return argb(VIVID_RGB, faceAlpha(Math.min(0.85f, (0.6f + 0.15f * slow) * Math.min(boost, 1.3f))));
+		float target = (0.30f + 0.25f * slow) * Math.min(boost, 1.5f);
+		return argb(lighten(p.color().rgb(), 0.35f), faceAlpha(Math.min(0.75f, target)));
+	}
+
+	/** 今の段の輪郭: 白〜明るい黄。 */
+	static int layerEdge(boolean vivid, float slow) {
+		if (vivid) return argb(0xE8FCFF, 0.95f);
+		int r = 255, g = 255, b = Math.round(255 - 95 * slow);
+		return argb((r << 16) | (g << 8) | b, 0.95f);
+	}
+
+	/** 次の部品の目印: 真上の下向きの矢印（ゆっくり上下）と光の柱。 */
+	private static void drawMarker(Out o, Piece p, double bob, float pulse, float boost, float a) {
+		double mx = p.x() + p.sx() / 2.0, mz = p.z() + p.sz() / 2.0, top = p.topY3() / 3.0;
+		double s = Math.min(1.6, Math.max(1, boost));
+		double tip = top + 0.25 + bob, base = tip + 0.55 * s, shaftTop = base + 0.7 * s;
+		double hw = 0.38 * s, sw = 0.1 * s;
+		int col = argb(NEXT_RGB, (0.8f + 0.2f * pulse) * a);
+		// 頭（四角すい、先が下）
+		double[] t = {mx, tip, mz};
+		double[] c0 = {mx - hw, base, mz - hw}, c1 = {mx + hw, base, mz - hw}, c2 = {mx + hw, base, mz + hw}, c3 = {mx - hw, base, mz + hw};
+		o.quad(t, c0, c1, c1, col);
+		o.quad(t, c1, c2, c2, col);
+		o.quad(t, c2, c3, c3, col);
+		o.quad(t, c3, c0, c0, col);
+		o.quad(c0, c1, c2, c3, col);
+		// 軸
+		o.box(mx - sw, base, mz - sw, mx + sw, shaftTop, mz + sw, col);
+		// 光の柱（矢印の上）
+		o.box(mx - 0.05, shaftTop, mz - 0.05, mx + 0.05, shaftTop + 1.2, mz + 0.05, argb(0xFFFFFF, (0.3f + 0.35f * pulse) * a));
 	}
 
 	/** 遠さに応じた濃さの倍率（20 ブロックまで 1、80 ブロックで 2.2）。 */

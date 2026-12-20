@@ -35,14 +35,15 @@ public final class GuideData extends SavedData {
 	List<String> typeTable = List.of(), colorTable = List.of();
 	/** 設計図の部品（設計図の座標）。1 個 6 つ: 種類の表の番号, 色の表の番号, x, y3, z, rot。 */
 	int[] pieces = new int[0];
-	int facing, minX, y0, minZ, phase;
+	int facing, minX, y0, minZ, phase, buildMode;
 	/** 実行時の建設地。 */
 	Site site;
 
 	public GuideData() {}
 
 	private GuideData(String legacyJson, String bpId, String bpName, List<Integer> size, List<String> typeTable, List<String> colorTable,
-			int[] pieces, int facing, int minX, int y0, int minZ, int phase) {
+			int[] pieces, int facing, int minX, int y0, int minZ, int phase, int buildMode) {
+		this.buildMode = buildMode;
 		this.facing = facing;
 		this.minX = minX;
 		this.y0 = y0;
@@ -58,6 +59,7 @@ public final class GuideData extends SavedData {
 			if (bp != null) {
 				fill(bp);
 				site = new Site(bp, SiteGeom.of(bp, facing, minX, y0, minZ), phase);
+				site.buildMode = buildMode;
 				Blueprint now = Blueprints.get(bp.id());
 				if (now != null && !now.toJson().equals(bp.toJson())) {
 					LOG.info("設計図 {} はファイルが変わっているが、建設地は保存した中身で続ける", bp.id());
@@ -117,7 +119,8 @@ public final class GuideData extends SavedData {
 			Codec.INT.optionalFieldOf("min_x", 0).forGetter(d -> d.minX),
 			Codec.INT.optionalFieldOf("y0", 0).forGetter(d -> d.y0),
 			Codec.INT.optionalFieldOf("min_z", 0).forGetter(d -> d.minZ),
-			Codec.INT.optionalFieldOf("phase", 0).forGetter(d -> d.phase)
+			Codec.INT.optionalFieldOf("phase", 0).forGetter(d -> d.phase),
+			Codec.INT.optionalFieldOf("build_mode", 0).forGetter(d -> d.site == null ? d.buildMode : d.site.buildMode)
 	).apply(i, GuideData::new));
 
 	/** 同じ次元には同じ SavedDataType を使う（作り直すと別物扱いになる）。 */
@@ -149,6 +152,7 @@ public final class GuideData extends SavedData {
 			y0 = s.geom.y0();
 			minZ = s.geom.minZ();
 			phase = s.phase;
+			buildMode = s.buildMode;
 		}
 		setDirty();
 	}

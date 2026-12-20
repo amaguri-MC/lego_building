@@ -31,7 +31,7 @@ public final class GuideInit {
 		ServerLifecycleEvents.SERVER_STOPPED.register(s -> Sites.reset());
 		ServerTickEvents.END_SERVER_TICK.register(Sites::tick);
 		ServerPlayConnectionEvents.DISCONNECT.register((h, server) -> Sites.onDisconnect(h.getPlayer()));
-		// 色が違うガイド部品を狙って置こうとしたら、置かせずに知らせる（順番は強制しない）
+		// 置けない（色ちがい・組み方モード）なら world の置く処理より前に止めて理由を知らせる
 		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
 				checkColor(player, hand, hit == null ? null : hit.getLocation()));
 		UseItemCallback.EVENT.register((player, level, hand) -> checkColor(player, hand, null));
@@ -44,9 +44,9 @@ public final class GuideInit {
 		PieceType t = LegoApi.PIECES.type(st);
 		LegoColor c = t == null ? null : LegoApi.PIECES.color(st);
 		if (t == null || c == null) return InteractionResult.PASS;
-		Piece g = Sites.colorMismatch(sp, t, c, hit);
-		if (g == null) return InteractionResult.PASS;
-		sp.sendOverlayMessage(Component.translatable("legobuild.guide.color_mismatch", Names.color(g.color())));
+		Component why = Sites.verdict(sp, t, c, hit);
+		if (why == null) return InteractionResult.PASS;
+		sp.sendOverlayMessage(why);
 		return InteractionResult.FAIL;
 	}
 }

@@ -30,7 +30,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 /** guide の見た目のスクショ（ja_jp）: 草原で site → confirm の前後、ガイド表示中（金閣寺）、HUD。 */
 public class GuideShotsClientGameTest implements FabricClientGameTest {
 	/** 見比べ用のスクショ名（直す前 before / 後 after）。 */
-	private static final String SHOT_TAG = "before";
+	private static final String SHOT_TAG = "after";
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
@@ -96,6 +96,12 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 			ctx.waitTicks(40);
 			sp.getConnection().waitForChunksRender(6000);
 			shot(ctx, "guide_1_site");
+			// 候補を回す → 全体像も回る（撮ったら元の向きに戻す）
+			sp.getServer().runCommand("execute as @a run lego rotate");
+			ctx.waitTicks(10);
+			shot(ctx, "guide_1b_site_rotated");
+			for (int k = 0; k < 3; k++) sp.getServer().runCommand("execute as @a run lego rotate");
+			ctx.waitTicks(10);
 
 			sp.getServer().runCommand("execute as @a run lego confirm");
 			sp.getServer().waitFor(server -> {
@@ -148,6 +154,26 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 					sp.getConnection().waitForChunksRender(6000);
 					shot(ctx, "guide_4_" + SHOT_TAG + "_" + names[k]);
 				}
+				// 表示切替（くっきり）
+				{
+					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
+					ctx.waitTicks(5);
+					shot(ctx, "guide_4_" + SHOT_TAG + "_far_vivid");
+					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
+					ctx.waitTicks(5);
+					shot(ctx, "guide_4_" + SHOT_TAG + "_far_hidden");
+					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
+					ctx.waitTicks(5);
+				}
+				// 全体像（H）と、組み方「段ごと」の HUD
+				sp.getServer().runCommand("lego mode layer");
+				view(sp, cx + 0.2 * r, g.y0() + 0.35 * r + 8, g.maxZ() + 0.45 * r + 10, cx, g.y0() + 4, cz);
+				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.overviewKey());
+				ctx.waitTicks(30);
+				sp.getConnection().waitForChunksRender(6000);
+				shot(ctx, "guide_6_overview_building");
+				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.overviewKey());
+				ctx.waitTicks(5);
 			}
 			// 保存→読み直しの前の様子
 			int[] b = sp.getServer().computeOnServer(server -> {

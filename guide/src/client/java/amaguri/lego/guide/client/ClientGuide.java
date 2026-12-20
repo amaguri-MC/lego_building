@@ -21,6 +21,16 @@ public final class ClientGuide {
 	/** 変化の通し番号（表示の作り直しに使う）。 */
 	static int version;
 
+	// 表示の切り替え（G）: 通常 → くっきり → 非表示
+	static final int MODE_NORMAL = 0, MODE_VIVID = 1, MODE_HIDDEN = 2;
+	static int mode = MODE_NORMAL;
+	/** 全体像（H）。 */
+	static boolean overview;
+	/** 組み方（サーバーから）。 */
+	static int buildMode;
+	/** 候補の全体像（世界の座標）。 */
+	static List<Piece> candPieces = List.of();
+
 	// 候補
 	static GuideNet.CandidatePayload candidate;
 
@@ -44,6 +54,7 @@ public final class ClientGuide {
 	static void clearAll() {
 		clear();
 		candidate = null;
+		candPieces = List.of();
 	}
 
 	static void onSite(GuideNet.SitePayload p) {
@@ -59,6 +70,7 @@ public final class ClientGuide {
 		y0 = p.y0();
 		phase = p.phase();
 		flatten = p.flatten();
+		buildMode = p.buildMode();
 		pieces = GuideNet.unpack(p.pieces());
 		done = BitSet.valueOf(p.done());
 		foreign = GuideNet.unpack(p.foreign());

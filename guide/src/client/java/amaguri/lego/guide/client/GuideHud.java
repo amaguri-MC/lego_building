@@ -70,6 +70,19 @@ final class GuideHud implements HudElement {
 					y += lh;
 				}
 			}
+			// いまの表示モード（小さく）
+			if (ClientGuide.phase == 1) {
+				String m = Component.translatable("legobuild.guide.hud.build",
+						Component.translatable("legobuild.guide.mode.name." + ClientGuide.buildMode)).getString()
+						+ "  " + Component.translatable("legobuild.guide.hud.mode." + ClientGuide.mode).getString()
+						+ (ClientGuide.overview ? "  " + Component.translatable("legobuild.guide.hud.overview").getString() : "");
+				g.pose().pushMatrix();
+				g.pose().translate(x, y - 1);
+				g.pose().scale(0.75f, 0.75f);
+				g.text(font, m, 0, 0, ClientGuide.mode == ClientGuide.MODE_HIDDEN ? 0xFFFF9A6A : 0xFF9FD8F0, true);
+				g.pose().popMatrix();
+				y += lh - 2;
+			}
 			// 左の細い線
 			g.fill(X, Y, X + 1, y - 3, ACCENT);
 			return;

@@ -95,7 +95,7 @@ public final class Sites {
 	public static void cancelCandidate(ServerPlayer player) {
 		CANDIDATES.remove(player.getUUID());
 		if (ServerPlayNetworking.canSend(player, GuideNet.CandidatePayload.TYPE)) {
-			ServerPlayNetworking.send(player, new GuideNet.CandidatePayload(false, "", "", 0, 0, 0, 0, 0, 0));
+			ServerPlayNetworking.send(player, new GuideNet.CandidatePayload(false, "", "", 0, 0, 0, 0, 0, 0, new int[0]));
 		}
 	}
 
@@ -103,7 +103,7 @@ public final class Sites {
 		if (!ServerPlayNetworking.canSend(player, GuideNet.CandidatePayload.TYPE)) return;
 		SiteGeom g = c.geom();
 		ServerPlayNetworking.send(player, new GuideNet.CandidatePayload(true, c.dim().identifier().toString(), bp.name(),
-				g.minX(), g.minZ(), g.fx(), g.fz(), g.y0(), g.facing()));
+				g.minX(), g.minZ(), g.fx(), g.fz(), g.y0(), g.facing(), GuideNet.pack(g.toWorld(bp.pieces()))));
 	}
 
 	/** 建設地を決めて整地を始める。 */
@@ -234,7 +234,7 @@ public final class Sites {
 		s.takePendingDone();
 		s.takeForeignDirty();
 		return new GuideNet.SitePayload(dim, s.bp.id(), s.bp.name(), s.bp.sizeY3(), g.oy3(), g.minX(), g.minZ(), g.fx(), g.fz(),
-				g.y0(), s.phase, s.flattenPercent, GuideNet.pack(s.pieces), s.doneBits().toLongArray(), GuideNet.pack(s.foreign()));
+				g.y0(), s.phase, s.flattenPercent, s.buildMode, GuideNet.pack(s.pieces), s.doneBits().toLongArray(), GuideNet.pack(s.foreign()));
 	}
 
 	// ---- 吸着 ----
@@ -255,17 +255,76 @@ public final class Sites {
 		return s.raycast(eye.x, eye.y, eye.z, to.x, to.y, to.z, type, max2);
 	}
 
+	/** 組み方を変える（全員へ送り直す）。 */
+	public static boolean setBuildMode(ServerLevel level, int mode) {
+		GuideData data = GuideData.get(level);
+		if (data.site == null) return false;
+		data.site.buildMode = mode;
+		data.buildMode = mode;
+		data.setDirty();
+		bump(level.dimension());
+		return true;
+	}
+
+	/** 点が建設地の範囲（足あと・設計図の高さ＋上下 1）にあるか。 */
+	static boolean inSite(Site s, Vec3 hit) {
+		if (hit == null) return false;
+		SiteGeom g = s.geom;
+		double y0 = g.oy3() / 3.0 - 1, y1 = (g.oy3() + Math.max(1, s.bp.sizeY3())) / 3.0 + 1;
+		return hit.x >= g.minX() && hit.x < g.maxX() + 1 && hit.z >= g.minZ() && hit.z < g.maxZ() + 1 && hit.y >= y0 && hit.y <= y1;
+	}
+
+	/**
+	 * 部品を置いてよいか。だめなら理由（アクションバーに出す文）、よければ null。
+	 * aimed: 視線が当たる同じ種類のガイド部品の番号（-1 なし）。inSite: 狙った点が建設地の範囲か。
+	 * 色ちがいはどのモードでも止める。段ごと: 今の段のガイド部品だけ。1個ずつ: 次の 1 個だけ。
+	 * 段ごと・1個ずつでは、範囲内に設計図に無い部品は置けない（範囲外は自由）。
+	 */
+	public static Component verdict(Site s, int aimed, PieceType t, LegoColor c, boolean inSite) {
+		if (s == null || s.phase != Site.PHASE_GUIDE) return null;
+		boolean complete = s.next() >= s.total();
+		if (aimed >= 0) {
+			Piece g = s.pieces.get(aimed);
+			if (g.color() != c) return Component.translatable("legobuild.guide.color_mismatch", Names.color(g.color()));
+			if (complete) return null;
+			if (s.buildMode == Site.MODE_SINGLE && aimed != s.next()) return singleMsg(s);
+			if (s.buildMode == Site.MODE_LAYER && g.y3() != s.pieces.get(s.next()).y3()) return layerMsg();
+			return null;
+		}
+		if (s.buildMode != Site.MODE_FREE && inSite && !complete) {
+			return s.buildMode == Site.MODE_SINGLE ? singleMsg(s) : layerMsg();
+		}
+		return null;
+	}
+
+	private static Component singleMsg(Site s) {
+		Piece n = s.pieces.get(s.next());
+		return Component.translatable("legobuild.guide.mode.single_next", Names.type(n.type()), Names.color(n.color()));
+	}
+
+	private static Component layerMsg() {
+		return Component.translatable("legobuild.guide.mode.layer_first");
+	}
+
+	/** プレイヤーの操作に対する判定（UseBlockCallback / snap 共通）。 */
+	static Component verdict(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit) {
+		Site s = site(player.level());
+		if (s == null || s.phase != Site.PHASE_GUIDE) return null;
+		return verdict(s, aimed(player, type, hit), type, color, inSite(s, hit));
+	}
+
 	static final class Api implements LegoApi.Guide {
 		@Override
 		public Piece snap(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit, BlockPos clicked) {
 			if (player == null || type == null) return null;
+			Component why = verdict(player, type, color, hit);
+			if (why != null) {
+				player.sendOverlayMessage(why);
+				return null;
+			}
 			int i = aimed(player, type, hit);
 			if (i < 0) return null;
 			Piece g = site(player.level()).pieces.get(i);
-			if (g.color() != color) {
-				player.sendOverlayMessage(Component.translatable("legobuild.guide.color_mismatch", Names.color(g.color())));
-				return null;
-			}
 			return new Piece(0, g.type(), g.color(), g.x(), g.y3(), g.z(), g.rot());
 		}
 
@@ -276,14 +335,6 @@ public final class Sites {
 			if (s == null || s.phase != Site.PHASE_GUIDE) return;
 			s.onChanged(added == null ? List.of() : added, removed == null ? List.of() : removed);
 		}
-	}
-
-	/** 色が違うガイド部品を狙っているなら、その部品（置かせないため）。 */
-	static Piece colorMismatch(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit) {
-		int i = aimed(player, type, hit);
-		if (i < 0) return null;
-		Piece g = site(player.level()).pieces.get(i);
-		return g.color() != color ? g : null;
 	}
 
 	/** 残りの部品の一覧の文（/lego materials）。 */
