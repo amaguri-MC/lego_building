@@ -72,7 +72,7 @@ public final class Blueprint {
             LegoColor c = LegoColor.byId(str(a.get(1), "pieces[" + i + "] 色"));
             if (c == null) throw new IllegalArgumentException("設計図: pieces[" + i + "] 未知の色: " + a.get(1));
             int rot = a.size() == 6 ? toInt(a.get(5), "pieces[" + i + "] rot") : 0;
-            if (rot != 0 && rot != 1) throw new IllegalArgumentException("設計図: pieces[" + i + "] rot は 0 か 1");
+            if (rot < 0 || rot > 3) throw new IllegalArgumentException("設計図: pieces[" + i + "] rot は 0〜3");
             pieces.add(new Piece(i, t, c, toInt(a.get(2), "pieces[" + i + "] x"),
                 toInt(a.get(3), "pieces[" + i + "] y3"), toInt(a.get(4), "pieces[" + i + "] z"), rot));
         }
