@@ -101,6 +101,10 @@ def piece_model(plate, a, b):
         "parent": "minecraft:block/block",
         "textures": {"all": "legobuild:block/lego_item", "particle": "legobuild:block/lego_item"},
         "elements": elems,
+        "display": {
+            "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 1, 0], "scale": [0.3, 0.3, 0.3]},
+            "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 1, 0], "scale": [0.3, 0.3, 0.3]},
+        },
     }
 
 

@@ -65,7 +65,8 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			shot(ctx, sp, a.offset(9, 3, -5), a.offset(9, 2, 1), "cell_1b_wall_close");
 			// 2) プレートの階段 + 色の混ざったマス
 			BlockPos b = base.offset(40, 0, 0);
-			shot(ctx, sp, b.offset(13, 5, -7), b.offset(5, 2, 3), "cell_2_stairs");
+			shot(ctx, sp, b.offset(9, 4, -4), b.offset(4, 1, 3), "cell_2_stairs");
+			shot(ctx, sp, b.offset(3, 2, 3), b.offset(1, 1, 6), "cell_2b_mixed_close");
 			// 3) 18 色
 			BlockPos c = base.offset(80, 0, 0);
 			shot(ctx, sp, c.offset(8, 9, -7), c.offset(8, 0, 4), "cell_3_colors");
@@ -90,6 +91,8 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			sp.getServer().runOnServer(s -> giveItems(s, e));
 			hud(ctx, false);
 			shot(ctx, sp, e.offset(0, 2, 0), e.offset(0, -1, 4), "cell_5_hotbar");
+			sp.getServer().runCommand("gamemode survival @a");
+			ctx.waitTicks(10);
 			ctx.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
 			ctx.waitTicks(20);
 			ctx.takeScreenshot("cell_5b_inventory");
