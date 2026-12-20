@@ -24,22 +24,19 @@ public final class Structure {
     public boolean add(Piece p) {
         if (byId.containsKey(p.id())) return false;
         if (overlapping(p) != null) return false;
-        for (int y = p.y3(); y < p.topY3(); y++)
-            for (int x = p.x(); x < p.x() + p.sx(); x++)
-                for (int z = p.z(); z < p.z() + p.sz(); z++)
-                    cells.put(key(x, y, z), p);
+        int[] c = p.worldCells();
+        for (int i = 0; i < c.length; i += 3) cells.put(key(c[i], c[i + 1], c[i + 2]), p);
         byId.put(p.id(), p);
         return true;
     }
 
     /** p と重なる既存部品（なければ null）。 */
     public Piece overlapping(Piece p) {
-        for (int y = p.y3(); y < p.topY3(); y++)
-            for (int x = p.x(); x < p.x() + p.sx(); x++)
-                for (int z = p.z(); z < p.z() + p.sz(); z++) {
-                    Piece q = cells.get(key(x, y, z));
-                    if (q != null) return q;
-                }
+        int[] c = p.worldCells();
+        for (int i = 0; i < c.length; i += 3) {
+            Piece q = cells.get(key(c[i], c[i + 1], c[i + 2]));
+            if (q != null) return q;
+        }
         return null;
     }
 
@@ -47,10 +44,8 @@ public final class Structure {
     public boolean remove(Piece p) {
         Piece q = byId.remove(p.id());
         if (q == null) return false;
-        for (int y = q.y3(); y < q.topY3(); y++)
-            for (int x = q.x(); x < q.x() + q.sx(); x++)
-                for (int z = q.z(); z < q.z() + q.sz(); z++)
-                    cells.remove(key(x, y, z));
+        int[] c = q.worldCells();
+        for (int i = 0; i < c.length; i += 3) cells.remove(key(c[i], c[i + 1], c[i + 2]));
         return true;
     }
 
@@ -64,23 +59,25 @@ public final class Structure {
     public int size() { return byId.size(); }
     public Collection<Piece> pieces() { return Collections.unmodifiableCollection(byId.values()); }
 
-    /** p の真上に接する部品（足あとが 1 マス以上重なる）。p が構造に入っていなくてもよい。 */
+    /** p の真上でつながる部品（p のポッチと相手の底の接続マスが重なる）。p が構造に入っていなくてもよい。 */
     public List<Piece> piecesAbove(Piece p) {
-        return layer(p, p.topY3());
-    }
-
-    /** p の真下に接する部品。 */
-    public List<Piece> piecesBelow(Piece p) {
-        return layer(p, p.y3() - 1);
-    }
-
-    private List<Piece> layer(Piece p, int y) {
         List<Piece> out = new ArrayList<>(4);
-        for (int x = p.x(); x < p.x() + p.sx(); x++)
-            for (int z = p.z(); z < p.z() + p.sz(); z++) {
-                Piece q = cells.get(key(x, y, z));
-                if (q != null && !out.contains(q)) out.add(q);
-            }
+        int[] c = p.worldStudCells();
+        for (int i = 0; i < c.length; i += 3) {
+            Piece q = cells.get(key(c[i], c[i + 1] + 1, c[i + 2]));
+            if (q != null && q.y3() == p.topY3() && q.hasBottomAt(c[i], c[i + 2]) && !out.contains(q)) out.add(q);
+        }
+        return out;
+    }
+
+    /** p の真下でつながる部品（p の底の接続マスと相手のポッチが重なる）。 */
+    public List<Piece> piecesBelow(Piece p) {
+        List<Piece> out = new ArrayList<>(4);
+        int[] c = p.worldBottomCells();
+        for (int i = 0; i < c.length; i += 3) {
+            Piece q = cells.get(key(c[i], c[i + 1] - 1, c[i + 2]));
+            if (q != null && q.topY3() == p.y3() && q.hasStudAt(c[i], c[i + 2]) && !out.contains(q)) out.add(q);
+        }
         return out;
     }
 

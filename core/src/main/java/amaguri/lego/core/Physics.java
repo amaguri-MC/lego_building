@@ -279,54 +279,56 @@ public final class Physics {
     private static void buildJoints(Structure s, GroundQuery g, Piece[] ps,
                                     HashMap<Long, Integer> idx, ArrayList<Joint> out) {
         int n = ps.length;
-        Piece[] near = new Piece[64];
+        Piece[] near = new Piece[16];
+        int[][] nearCells = new int[16][];
+        int[] nearCnt = new int[16];
         for (int i = 0; i < n; i++) {
             Piece p = ps[i];
-            int px0 = p.x(), px1 = p.x() + p.sx(), pz0 = p.z(), pz1 = p.z() + p.sz();
-            // 下の部品との接続
+            int[] bc = p.worldBottomCells();
             int cnt = 0;
-            for (int x = px0; x < px1; x++) {
-                for (int z = pz0; z < pz1; z++) {
-                    Piece q = s.occupied(x, p.y3() - 1, z);
-                    if (q == null) continue;
-                    boolean dup = false;
-                    for (int k = 0; k < cnt; k++) if (near[k] == q) { dup = true; break; }
-                    if (!dup) {
-                        if (cnt == near.length) near = Arrays.copyOf(near, cnt * 2);
-                        near[cnt++] = q;
+            // 下の部品との接続: 自分の底の接続マス ∩ 下の部品のポッチのマス
+            for (int k = 0; k < bc.length; k += 3) {
+                Piece q = s.occupied(bc[k], p.y3() - 1, bc[k + 2]);
+                if (q == null || q.topY3() != p.y3() || !q.hasStudAt(bc[k], bc[k + 2])) continue;
+                int slot = -1;
+                for (int m = 0; m < cnt; m++) if (near[m] == q) { slot = m; break; }
+                if (slot < 0) {
+                    if (cnt == near.length) {
+                        near = Arrays.copyOf(near, cnt * 2);
+                        nearCells = Arrays.copyOf(nearCells, cnt * 2);
+                        nearCnt = Arrays.copyOf(nearCnt, cnt * 2);
                     }
+                    slot = cnt++;
+                    near[slot] = q;
+                    nearCells[slot] = new int[bc.length / 3 * 2];
+                    nearCnt[slot] = 0;
                 }
+                nearCells[slot][nearCnt[slot]++] = bc[k];
+                nearCells[slot][nearCnt[slot]++] = bc[k + 2];
             }
-            for (int k = 0; k < cnt; k++) {
-                Piece q = near[k];
-                Integer qi = idx.get(q.id());
+            for (int m = 0; m < cnt; m++) {
+                Integer qi = idx.get(near[m].id());
                 if (qi == null) continue;
-                int x0 = Math.max(px0, q.x()), x1 = Math.min(px1, q.x() + q.sx());
-                int z0 = Math.max(pz0, q.z()), z1 = Math.min(pz1, q.z() + q.sz());
                 Joint t = new Joint();
                 t.a = i;
                 t.b = qi;
                 t.h = p.y3();
-                t.n = (x1 - x0) * (z1 - z0);
+                t.n = nearCnt[m] / 2;
                 t.cap = K * t.n;
-                t.rects = new int[] {x0, z0, x1, z1};
+                t.rects = cellRects(nearCells[m], nearCnt[m]);
                 out.add(t);
             }
-            // 地面との接続
+            // 地面との接続: 底の接続マスの真下
             int gc = 0, clutch = 0;
             int[] r = null;
-            for (int x = px0; x < px1; x++) {
-                for (int z = pz0; z < pz1; z++) {
-                    GroundQuery.Ground gr = g.at(x, p.y3(), z);
-                    if (gr == null || gr == GroundQuery.Ground.NONE) continue;
-                    if (r == null) r = new int[4 * (p.sx() * p.sz())];
-                    r[4 * gc] = x;
-                    r[4 * gc + 1] = z;
-                    r[4 * gc + 2] = x + 1;
-                    r[4 * gc + 3] = z + 1;
-                    gc++;
-                    if (gr == GroundQuery.Ground.CLUTCH) clutch++;
-                }
+            for (int k = 0; k < bc.length; k += 3) {
+                GroundQuery.Ground gr = g.at(bc[k], p.y3(), bc[k + 2]);
+                if (gr == null || gr == GroundQuery.Ground.NONE) continue;
+                if (r == null) r = new int[bc.length / 3 * 2];
+                r[2 * gc] = bc[k];
+                r[2 * gc + 1] = bc[k + 2];
+                gc++;
+                if (gr == GroundQuery.Ground.CLUTCH) clutch++;
             }
             if (gc > 0) {
                 Joint t = new Joint();
@@ -335,10 +337,22 @@ public final class Physics {
                 t.h = p.y3();
                 t.n = gc;
                 t.cap = K * clutch;
-                t.rects = Arrays.copyOf(r, 4 * gc);
+                t.rects = cellRects(r, 2 * gc);
                 out.add(t);
             }
         }
+    }
+
+    /** (x,z) の並び → 1 マスずつの長方形 (x0,z0,x1,z1) の並び。 */
+    private static int[] cellRects(int[] xz, int len) {
+        int[] r = new int[len * 2];
+        for (int i = 0, k = 0; i < len; i += 2, k += 4) {
+            r[k] = xz[i];
+            r[k + 1] = xz[i + 1];
+            r[k + 2] = xz[i] + 1;
+            r[k + 3] = xz[i + 1] + 1;
+        }
+        return r;
     }
 
     // ---- 幾何 ----
