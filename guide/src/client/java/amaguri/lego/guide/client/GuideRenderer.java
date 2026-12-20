@@ -21,14 +21,29 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class GuideRenderer {
 	private GuideRenderer() {}
 
-	static final double RANGE = 48;
+	/** 表示する距離。遠いほど少し濃く・線を太くして、引きの絵でも次の段が分かるように。 */
+	static final double RANGE = 96;
 	/** 面 1 枚の不透明度（箱は表と裏の面が重なって見えるので、見た目はおよそ 0.35）。 */
 	private static final float FILL_A = 0.2f;
 	private static final float UPPER_A = 0.07f;
 	private static final float EDGE = 0.03f;
 
 	/** カメラ基準の頂点を出す小道具。 */
-	private record Out(PoseStack.Pose pose, VertexConsumer vc, double cx, double cy, double cz) {
+	private static final class Out {
+		final PoseStack.Pose pose;
+		final VertexConsumer vc;
+		final double cx, cy, cz;
+		/** 輪郭の太さの倍率。 */
+		float thick = 1;
+
+		Out(PoseStack.Pose pose, VertexConsumer vc, double cx, double cy, double cz) {
+			this.pose = pose;
+			this.vc = vc;
+			this.cx = cx;
+			this.cy = cy;
+			this.cz = cz;
+		}
+
 		void v(double x, double y, double z, int argb) {
 			vc.addVertex(pose, (float) (x - cx), (float) (y - cy), (float) (z - cz)).setColor(argb);
 		}
@@ -129,10 +144,13 @@ final class GuideRenderer {
 		ctx.submitNodeCollector().submitCustomGeometry(ps, RenderTypes.debugFilledBox(), (pose, vc) -> {
 			Out o = new Out(pose, vc, cx, cy, cz);
 			if (candLines != null) drawCandidate(o, candLines);
-			for (Piece p : fu) drawPiece(o, p, argb(p.color().rgb(), UPPER_A), 0, false);
+			for (Piece p : fu) drawPiece(o, p, argb(p.color().rgb(), UPPER_A * boost(p, cx, cy, cz)), 0, false);
 			for (Piece p : fl) {
 				if (fn != null && p.id() == fn.id()) continue;
-				drawPiece(o, p, argb(p.color().rgb(), FILL_A), argb(lighten(p.color().rgb(), 0.45f), 0.9f), true);
+				float b = boost(p, cx, cy, cz);
+				o.thick = b;
+				drawPiece(o, p, argb(p.color().rgb(), FILL_A * b), argb(lighten(p.color().rgb(), 0.45f), 0.9f), true);
+				o.thick = 1;
 			}
 			if (fn != null) {
 				int rgb = lighten(fn.color().rgb(), 0.2f + 0.3f * pulse);
@@ -148,6 +166,13 @@ final class GuideRenderer {
 			for (Piece p : ff) drawPiece(o, p, argb(0xFF2020, 0.12f), argb(0xFF3030, 0.95f), true);
 		});
 		ps.popPose();
+	}
+
+	/** 遠さに応じた濃さの倍率（20 ブロックまで 1、80 ブロックで 2.2）。 */
+	private static float boost(Piece p, double cx, double cy, double cz) {
+		double dx = p.x() + p.sx() / 2.0 - cx, dy = (p.y3() + p.h() / 2.0) / 3.0 - cy, dz = p.z() + p.sz() / 2.0 - cz;
+		double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		return (float) (1 + 1.2 * Math.max(0, Math.min(1, (d - 20) / 60)));
 	}
 
 	private static List<Piece> near(List<Piece> src, double px, double py, double pz) {
@@ -170,7 +195,7 @@ final class GuideRenderer {
 		double x0 = p.x() + e, y0 = p.y3() / 3.0 + e, z0 = p.z() + e;
 		double x1 = p.x() + p.sx() - e, y1 = p.topY3() / 3.0 - e, z1 = p.z() + p.sz() - e;
 		o.box(x0, y0, z0, x1, y1, z1, fill);
-		if (outline) o.edges(x0, y0, z0, x1, y1, z1, EDGE * 0.5f, edge);
+		if (outline) o.edges(x0, y0, z0, x1, y1, z1, EDGE * 0.5f * o.thick, edge);
 	}
 
 	/**
@@ -200,7 +225,7 @@ final class GuideRenderer {
 			o.quad(p0[i], p0[j], p1[j], p1[i], fill);
 		}
 		if (outline) {
-			double lt = EDGE * 0.5;
+			double lt = EDGE * 0.5 * o.thick;
 			for (int i = 0; i < n; i++) {
 				int j = (i + 1) % n;
 				o.line(p0[i], p0[j], lt, edge);

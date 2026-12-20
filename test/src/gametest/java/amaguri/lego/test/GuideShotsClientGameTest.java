@@ -37,6 +37,10 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 			return mc.reloadResourcePacks();
 		});
 		ctx.waitFor(mc -> reload.isDone(), 2400);
+		// 前のテストが F1 で HUD を隠したままでも、ここで必ず出す
+		ctx.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
+		int[] before = new int[3];
 		try (TestSingleplayerContext sp = ctx.worldBuilder().setUseConsistentSettings(false)
 				.adjustSettings(GuideShotsClientGameTest::settings).create()) {
 			sp.getConnection().waitForChunksDownload(6000);
@@ -132,6 +136,30 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 				sp.getConnection().waitForChunksRender(6000);
 				shot(ctx, "guide_4_next_hud");
 			}
+			// 保存→読み直しの前の様子
+			int[] b = sp.getServer().computeOnServer(server -> {
+				Site s = Sites.site(server.overworld());
+				return new int[] {s.total(), s.doneCount(), s.next()};
+			});
+			System.arraycopy(b, 0, before, 0, 3);
+			save = sp.getWorldSave();
+		}
+		// ワールドを開き直して、建設地と進み具合が戻るか
+		try (TestSingleplayerContext sp = save.open()) {
+			sp.getConnection().waitForChunksDownload(6000);
+			ctx.waitTicks(40);
+			int[] after = sp.getServer().computeOnServer(server -> {
+				Site s = Sites.site(server.overworld());
+				return s == null ? null : new int[] {s.total(), s.doneCount(), s.next()};
+			});
+			System.out.println("[guide-test] 読み直し: 前 " + java.util.Arrays.toString(before) + " 後 " + java.util.Arrays.toString(after));
+			if (after == null || !java.util.Arrays.equals(before, after)) {
+				throw new AssertionError("読み直しで建設地・進み具合が戻らない: " + java.util.Arrays.toString(before) + " → "
+						+ java.util.Arrays.toString(after));
+			}
+			ctx.waitTicks(20);
+			sp.getConnection().waitForChunksRender(6000);
+			shot(ctx, "guide_5_reloaded");
 		}
 	}
 

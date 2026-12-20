@@ -429,4 +429,42 @@ public class GuideGameTest {
 		Sites.remove(level);
 		helper.succeed();
 	}
+
+	// ---------------- 保存 ----------------
+
+	/** 大きな設計図（JSON が 65535 バイトを超える）でも建設地が保存→読み直しで戻り、進み具合も数え直せる。 */
+	@GameTest
+	public void saveAndReload(GameTestHelper helper) throws Exception {
+		Blueprint bp = Blueprints.get("kinkakuji");
+		if (bp == null || bp.toJson().getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 65535) {
+			// 大きい設計図を作る（2x4 ブロックを並べて積む）
+			List<Piece> ps = new ArrayList<>();
+			int id = 0;
+			for (int y = 0; y < 30; y++) for (int x = 0; x < 40; x += 2) for (int z = 0; z < 40; z += 4)
+				ps.add(new Piece(id++, PieceType.byId("brick_2x4"), LegoColor.values()[(x + y) % 18], x + (y & 1), y * 3, z, 0));
+			bp = new Blueprint("guide_big", "大きい", 41, 90, 40, ps);
+		}
+		int jsonBytes = bp.toJson().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+		helper.assertTrue(jsonBytes > 65535, "設計図が小さすぎてテストにならない: " + jsonBytes);
+		SiteGeom g = SiteGeom.of(bp, 3, -321, 70, 654);
+		Site s = new Site(bp, g, Site.PHASE_GUIDE);
+		int[] size = new int[1];
+		Site r = amaguri.lego.guide.GuideData.saveAndLoad(s, size);
+		helper.assertTrue(r != null, "読み直せない");
+		helper.assertTrue(r.geom.equals(s.geom) && r.phase == s.phase && r.bp.id().equals(bp.id()) && r.bp.name().equals(bp.name()),
+				"置き方・名前が戻らない: " + r.geom + " / " + s.geom);
+		helper.assertTrue(r.pieces.equals(s.pieces), "部品が戻らない");
+		// 進み具合: 同じ世界の部品から数え直すと同じ
+		List<Piece> world = new ArrayList<>();
+		for (int i = 0; i < s.total(); i += 3) {
+			Piece p = s.pieces.get(i);
+			world.add(new Piece(100000 + i, p.type(), p.color(), p.x(), p.y3(), p.z(), p.rot()));
+		}
+		s.recompute(world);
+		r.recompute(world);
+		helper.assertTrue(r.doneCount() == s.doneCount() && r.next() == s.next() && r.doneCount() > 0,
+				"進み具合が戻らない: " + r.doneCount() + " / " + s.doneCount());
+		System.out.printf("[guide-test] 保存: 設計図 JSON %d バイト → 保存 %d バイト（圧縮）、部品 %d%n", jsonBytes, size[0], s.total());
+		helper.succeed();
+	}
 }
