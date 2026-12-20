@@ -65,6 +65,9 @@ public final class PhysicsTest {
         testRest();
         testHanging();
         testStructure();
+        testRotation();
+        testSlope();
+        testArch();
         testBlueprint();
         testPerformance();
         System.out.println(checks + " 件中 " + failures + " 件失敗");
@@ -204,7 +207,10 @@ public final class PhysicsTest {
         s.add(top);
         check("真上・真下の検索", s.piecesAbove(p).equals(List.of(top)) && s.piecesBelow(top).equals(List.of(p)));
         check("重さ", PieceType.byId("brick_2x4").weight() == 24 && PieceType.byId("plate_2x4").weight() == 8);
-        check("20 種", PieceType.all().size() == 20 && LegoColor.values().length == 18);
+        check("28 種（既存 20 種のあとに新 8 種）", PieceType.all().size() == 28 && LegoColor.values().length == 18
+            && PieceType.all().get(19).id().equals("plate_2x6") && PieceType.all().get(20).id().equals("slope_1x2")
+            && PieceType.all().get(23).id().equals("slope_inv_1x2") && PieceType.all().get(26).id().equals("arch_1x4")
+            && PieceType.all().get(27).id().equals("arch_1x6x2"));
         check("消せる", s.remove(p) && s.size() == 1 && s.occupied(0, 0, 0) == null);
     }
 
@@ -212,7 +218,7 @@ public final class PhysicsTest {
         List<Piece> ps = new ArrayList<>();
         int i = 0;
         for (PieceType t : PieceType.all()) {
-            ps.add(new Piece(i, t, LegoColor.values()[i % 18], i * 3, i % 7, i, i % 2));
+            ps.add(new Piece(i, t, LegoColor.values()[i % 18], i * 3, i % 7, i, i % 4));
             i++;
         }
         Blueprint bp = new Blueprint("test_id", "名前 \"引用\" と\\と日本語", 100, 50, 60, ps);
@@ -235,6 +241,127 @@ public final class PhysicsTest {
         Blueprint u = Blueprint.parse("{ \"format\" : 1 , \"id\":\"u\", \"name\":\"\\u3042\\n\", \"size\":[1,3,1],\n"
             + "\"pieces\":[ [ \"brick_1x1\" , \"red\" , 0 , 0 , 0 , 0 ] ] }");
         check("Blueprint: 空白・\\u エスケープ", u.name().equals("あ\n") && u.pieces().size() == 1);
+    }
+
+    static void testRotation() {
+        PieceType s22 = PieceType.byId("slope_2x2");
+        // 部品内 (u=1,v=0) の世界での (dx,dz): rot0 (1,0) / rot1 (B-1-v,u)=(1,1) / rot2 (A-1-u,B-1-v)=(0,1) / rot3 (v,A-1-u)=(0,0)
+        int[][] want = {{1, 0}, {1, 1}, {0, 1}, {0, 0}};
+        boolean ok = true;
+        for (int r = 0; r < 4; r++) ok &= s22.rx(r, 1, 0) == want[r][0] && s22.rz(r, 1, 0) == want[r][1];
+        check("rot 0〜3 の座標変換 (2x2)", ok);
+        // 2x4: (u=1,v=3) → rot0 (1,3) / rot1 (0,1) / rot2 (0,0) / rot3 (3,0)
+        PieceType b24 = PieceType.byId("brick_2x4");
+        int[][] w2 = {{1, 3}, {0, 1}, {0, 0}, {3, 0}};
+        ok = true;
+        for (int r = 0; r < 4; r++) ok &= b24.rx(r, 1, 3) == w2[r][0] && b24.rz(r, 1, 3) == w2[r][1];
+        check("rot 0〜3 の座標変換 (2x4)", ok);
+        // 足あと
+        ok = true;
+        for (int r = 0; r < 4; r++) {
+            Piece p = new Piece(0, b24, LegoColor.RED, 10, 0, 20, r);
+            ok &= p.sx() == ((r & 1) == 0 ? 2 : 4) && p.sz() == ((r & 1) == 0 ? 4 : 2);
+            int[] c = p.worldCells();
+            int minX = 1 << 30, maxX = -1, minZ = 1 << 30, maxZ = -1;
+            for (int i = 0; i < c.length; i += 3) {
+                minX = Math.min(minX, c[i]); maxX = Math.max(maxX, c[i]);
+                minZ = Math.min(minZ, c[i + 2]); maxZ = Math.max(maxZ, c[i + 2]);
+            }
+            ok &= c.length / 3 == 24 && minX == 10 && maxX == 10 + p.sx() - 1 && minZ == 20 && maxZ == 20 + p.sz() - 1;
+        }
+        check("rot ごとの足あと・マス数", ok);
+        // スロープの世界の占めるマス: 低い列 (v=0) の位置
+        ok = true;
+        int[][] lowCol = {{0, 0}, {1, 0}, {0, 1}, {0, 0}}; // 1x2 スロープ: v=0 の 1 マス (u=0)
+        PieceType s12 = PieceType.byId("slope_1x2");
+        for (int r = 0; r < 4; r++) {
+            Piece p = new Piece(0, s12, LegoColor.RED, 0, 0, 0, r);
+            int[] c = p.worldCells();
+            // 世界で y3=0 の段にあるマスの数は常に 2、y3=1 も 2（斜め面は下 2 段を通る）、y3=2 は 1
+            int n0 = 0, n1 = 0;
+            for (int i = 0; i < c.length; i += 3) { if (c[i + 1] == 0) n0++; if (c[i + 1] == 1) n1++; }
+            ok &= n0 == 2 && n1 == 2 && p.contains(0 + s12.rx(r, 0, 1), 2, 0 + s12.rz(r, 0, 1)) && !p.contains(s12.rx(r, 0, 0), 2, s12.rz(r, 0, 0));
+        }
+        check("スロープの低い列は下 2 段を占め、上の段は空く", ok);
+        // sameShape
+        Piece a0 = new Piece(1, b24, LegoColor.RED, 0, 0, 0, 0), a2 = new Piece(2, b24, LegoColor.BLUE, 0, 0, 0, 2);
+        Piece a1 = new Piece(3, b24, LegoColor.RED, 0, 0, 0, 1), a3 = new Piece(4, b24, LegoColor.RED, 0, 0, 0, 3);
+        check("sameShape: ブロックは rot2=rot0, rot3=rot1", a0.sameShape(a2) && a1.sameShape(a3) && !a0.sameShape(a1));
+        Piece q0 = new Piece(1, s12, LegoColor.RED, 0, 0, 0, 0), q2 = new Piece(2, s12, LegoColor.RED, 0, 0, 0, 2);
+        check("sameShape: スロープは rot2 ≠ rot0", !q0.sameShape(q2));
+        PieceType ar = PieceType.byId("arch_1x4");
+        check("sameShape: アーチ 1x4 は rot2=rot0", new Piece(1, ar, LegoColor.RED, 0, 0, 0, 0).sameShape(new Piece(2, ar, LegoColor.RED, 0, 0, 0, 2)));
+        PieceType one = PieceType.byId("brick_1x1");
+        boolean all = true;
+        for (int r = 1; r < 4; r++) all &= new Piece(1, one, LegoColor.RED, 0, 0, 0, 0).sameShape(new Piece(2, one, LegoColor.RED, 0, 0, 0, r));
+        check("sameShape: 1x1 は全向き同じ", all);
+        check("重さ: スロープ 2x2=10, アーチ 1x4=8, アーチ 1x6x2=24",
+            PieceType.byId("slope_2x2").weight() == 10 && ar.weight() == 8 && PieceType.byId("arch_1x6x2").weight() == 24);
+    }
+
+    static void testSlope() {
+        // スロープ(rot0): v=0 が低い側(z=0)、ポッチは v=1(z=1)の列だけ
+        Fx f = new Fx(CLUTCH_FLOOR);
+        check("スロープは基礎板に置ける", f.put(f.mk(PieceType.byId("slope_2x2"), 0, 0, 0, 0)).isEmpty());
+        check("スロープの斜め面（低い列）の上には接続しない → 落ちる", f.put("plate_1x1", 0, 3, 0).size() == 1);
+        check("スロープのポッチの列の上は接続する", f.put("plate_1x1", 0, 3, 1).isEmpty());
+        // 逆スロープ: 底は v=1(z=1) の列だけ。上面は全面
+        GroundQuery back = (x, y3, z) -> y3 == 0 && z == 1 ? GroundQuery.Ground.CLUTCH : GroundQuery.Ground.NONE;
+        Fx g = new Fx(back);
+        check("逆スロープは奥の列だけで支えられる", g.put(g.mk(PieceType.byId("slope_inv_2x2"), 0, 0, 0, 0)).isEmpty() && g.s.size() == 1);
+        check("逆スロープの下の空洞に別の部品を置ける（重ならない）", g.s.add(g.mk(PieceType.byId("plate_1x1"), 0, 0, 0, 0)));
+        GroundQuery front = (x, y3, z) -> y3 == 0 && z == 0 ? GroundQuery.Ground.CLUTCH : GroundQuery.Ground.NONE;
+        Fx h = new Fx(front);
+        check("逆スロープは手前の列（空洞側）だけでは支えられない → 落ちる", h.put(h.mk(PieceType.byId("slope_inv_2x2"), 0, 0, 0, 0)).size() == 1);
+        // 逆スロープの上面は全面ポッチ（手前の列にも載る）
+        Fx i = new Fx(CLUTCH_FLOOR);
+        i.put(i.mk(PieceType.byId("slope_inv_2x2"), 0, 0, 0, 0));
+        check("逆スロープの手前の列の上にも載る", i.put("plate_1x1", 0, 3, 0).isEmpty());
+        // 向きを回しても同じ（rot2 なら低い列が z=1 側）
+        Fx j = new Fx(CLUTCH_FLOOR);
+        j.put(j.mk(PieceType.byId("slope_2x2"), 0, 0, 0, 2));
+        check("rot2 のスロープは z=1 側が斜め面", j.put("plate_1x1", 0, 3, 1).size() == 1 && j.put("plate_1x1", 0, 3, 0).isEmpty());
+    }
+
+    static void testArch() {
+        PieceType a4 = PieceType.byId("arch_1x4");
+        // 両端の柱だけで支える（アーチは Z 方向 4 マス: z=0..3）
+        Fx f = new Fx(CLUTCH_FLOOR);
+        f.put("brick_1x1", 0, 0, 0);
+        f.put("brick_1x1", 0, 0, 3);
+        check("アーチは両端の柱で支えられる", f.put(f.mk(a4, 0, 3, 0, 0)).isEmpty() && f.s.size() == 3);
+        // 真ん中に下から柱を立てても接続しない（アーチの底は空洞）: 真ん中の柱だけでは支えにならない
+        Fx g = new Fx(CLUTCH_FLOOR);
+        g.put("brick_1x1", 0, 0, 1);
+        g.put("brick_1x1", 0, 0, 2);
+        List<Piece> fell = g.put(g.mk(a4, 0, 3, 0, 0));
+        check("真ん中の柱はアーチに接続しない → アーチは落ちる、柱は残る", fell.size() == 1 && fell.get(0).type() == a4 && g.s.size() == 2);
+        // 両端の柱＋真ん中の柱: 真ん中は無関係で、真ん中の柱を消してもアーチは残る
+        Fx h = new Fx(CLUTCH_FLOOR);
+        h.put("brick_1x1", 0, 0, 0);
+        h.put("brick_1x1", 0, 0, 3);
+        Piece mid = h.mk("brick_1x1", 0, 0, 1);
+        h.put(mid);
+        h.put(h.mk(a4, 0, 3, 0, 0));
+        h.s.remove(mid);
+        check("真ん中の柱を消してもアーチは残る", flat(Physics.settle(h.s, h.g, List.of(mid))).isEmpty() && h.s.size() == 3);
+        // 1x6x2: 空洞に柱が入る（占めない）。両端だけで支え、アーチの上に部品も載る
+        PieceType a6 = PieceType.byId("arch_1x6x2");
+        Fx k = new Fx(CLUTCH_FLOOR);
+        k.put("brick_1x1", 0, 0, 0);
+        k.put("brick_1x1", 0, 0, 5);
+        check("アーチ 1x6x2 は両端で支えられる", k.put(k.mk(a6, 0, 3, 0, 0)).isEmpty());
+        check("アーチ 1x6x2 の空洞（弧の下）に柱を置ける", k.s.add(k.mk(PieceType.byId("brick_1x1"), 0, 3, 2, 0)));
+        check("アーチの上にも載る", k.put("brick_2x2", 0, 9, 2).isEmpty());
+        // 弧の形: v=1 は下 2 段、v=2 は下 4 段が空洞
+        Piece ap = new Piece(0, a6, LegoColor.RED, 0, 0, 0, 0);
+        check("アーチ 1x6x2 の空洞の形", !ap.contains(0, 1, 1) && ap.contains(0, 2, 1) && !ap.contains(0, 3, 2)
+            && ap.contains(0, 4, 2) && ap.contains(0, 0, 0) && ap.contains(0, 5, 5) && !ap.contains(0, 0, 1));
+        // 向きを変えても（rot1: X 方向に伸びる）同じ
+        Fx m = new Fx(CLUTCH_FLOOR);
+        m.put("brick_1x1", 0, 0, 0);
+        m.put("brick_1x1", 3, 0, 0);
+        check("rot1 のアーチも両端で支えられる", m.put(m.mk(a4, 0, 3, 0, 1)).isEmpty());
     }
 
     private static boolean same(Blueprint a, Blueprint b) {
