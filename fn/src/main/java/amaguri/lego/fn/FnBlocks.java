@@ -57,8 +57,10 @@ public final class FnBlocks {
 	static void register() {
 		CHEST = block("lego_chest", LegoChestBlock::new, BlockBehaviour.Properties.of()
 				.mapColor(MapColor.WOOD).instrument(NoteBlockInstrument.BASS).strength(2.5f).sound(SoundType.WOOD));
+		// ピストンで押せない（押すと部品の「払った」印が引き継げないため。チェスト・かまどは元から押せない）
 		CRAFTING_TABLE = block("lego_crafting_table", LegoCraftingTableBlock::new, BlockBehaviour.Properties.of()
-				.mapColor(MapColor.WOOD).instrument(NoteBlockInstrument.BASS).strength(2.5f).sound(SoundType.WOOD));
+				.mapColor(MapColor.WOOD).instrument(NoteBlockInstrument.BASS).strength(2.5f).sound(SoundType.WOOD)
+				.pushReaction(PushReaction.BLOCK));
 		FURNACE = block("lego_furnace", LegoFurnaceBlock::new, BlockBehaviour.Properties.of()
 				.mapColor(MapColor.STONE).instrument(NoteBlockInstrument.BASEDRUM).requiresCorrectToolForDrops().strength(3.5f)
 				.lightLevel(s -> s.getValue(LegoFurnaceBlock.LIT) ? 13 : 0));
