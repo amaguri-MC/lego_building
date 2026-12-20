@@ -27,12 +27,14 @@ final class OverviewMesh {
 		return ((long) (x + (1 << 25)) << 38) | ((long) (y3 + (1 << 12)) << 25) | (long) (z + (1 << 24));
 	}
 
-	/** skip が null でなければ、その番号（済み）の部品は出さない。 */
-	static OverviewMesh build(List<Piece> ps, BitSet skip, float alpha) {
+	/** skip が null でなければ、その番号（済み）の部品は出さない。exceptY3 の段（今の段）も出さない（Integer.MIN_VALUE なら全部）。
+	 * col は不透明度なしの色（不透明度は出すときに付ける）。vivid なら色は水色に統一。 */
+	static OverviewMesh build(List<Piece> ps, BitSet skip, int exceptY3, boolean vivid) {
 		HashSet<Long> occ = new HashSet<>();
 		int n = 0;
 		for (Piece p : ps) {
 			if (skip != null && skip.get((int) p.id())) continue;
+			if (p.y3() == exceptY3) continue;
 			n++;
 			for (int x = p.x(); x < p.x() + p.sx(); x++)
 				for (int z = p.z(); z < p.z() + p.sz(); z++)
@@ -43,10 +45,11 @@ final class OverviewMesh {
 		int q = 0;
 		for (Piece p : ps) {
 			if (skip != null && skip.get((int) p.id())) continue;
+			if (p.y3() == exceptY3) continue;
 			int x0 = p.x(), x1 = p.x() + p.sx(), z0 = p.z(), z1 = p.z() + p.sz(), b = p.y3(), t = p.topY3();
 			float fy0 = b / 3f, fy1 = t / 3f;
-			int base = GuideRenderer.lighten(p.color().rgb(), 0.35f);
-			int a = Math.round(alpha * 255) << 24;
+			int base = vivid ? GuideRenderer.VIVID_RGB : GuideRenderer.lighten(p.color().rgb(), 0.35f);
+			int a = 0;
 			// 上
 			if (!covered(occ, x0, x1, t, t + 1, z0, z1)) q = quad(pos, col, q, a | base,
 					x0, fy1, z0, x1, fy1, z0, x1, fy1, z1, x0, fy1, z1);

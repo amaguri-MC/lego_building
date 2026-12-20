@@ -48,10 +48,7 @@
  "legobuild.guide.type.slope": "%sスロープ",
  "legobuild.guide.type.slope_inv": "%s逆スロープ",
  "legobuild.guide.type.arch": "%sアーチ",
- "key.legobuild.guide_toggle": "ガイドの表示切替",
- "legobuild.guide.hud.mode.0": "表示: ふつう（G）",
- "legobuild.guide.hud.mode.1": "表示: くっきり（G）",
- "legobuild.guide.hud.mode.2": "表示: なし（G）",
+ "key.legobuild.guide_toggle": "ガイドの表示範囲",
  "legobuild.guide.mode.single_next": "1個ずつモード：次は %s %s",
  "legobuild.guide.mode.layer_first": "段ごとモード：まずこの段を完成させよう",
  "legobuild.guide.mode.set": "組み方を「%s」にしました",
@@ -59,6 +56,11 @@
  "legobuild.guide.mode.name.1": "段ごと",
  "legobuild.guide.mode.name.2": "1個ずつ",
  "legobuild.guide.hud.build": "組み方: %s",
- "key.legobuild.guide_overview": "全体像の表示",
- "legobuild.guide.hud.overview": "全体像（H）"
+ "key.legobuild.guide_color": "ガイドの色",
+ "legobuild.guide.hud.scope.0": "表示: 段ごと（G）",
+ "legobuild.guide.hud.scope.1": "表示: 1個ずつ（G）",
+ "legobuild.guide.hud.scope.2": "表示: 全部（G）",
+ "legobuild.guide.hud.scope.3": "表示: なし（G）",
+ "legobuild.guide.hud.color.normal": "色: ふつう（V）",
+ "legobuild.guide.hud.color.vivid": "色: くっきり（V）"
 }

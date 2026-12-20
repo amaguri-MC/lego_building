@@ -126,7 +126,7 @@ final class GuideRenderer {
 		GuideNet.CandidatePayload cand = ClientGuide.candidate;
 		boolean showCand = cand != null && cand.show() && dim.equals(cand.dim());
 		if (!site && !showCand) return;
-		drawOverview(ctx, mc, showCand ? cand : null, site && ClientGuide.overview, cx, cy, cz);
+		drawOverview(ctx, mc, showCand ? cand : null, site && ClientGuide.scope == ClientGuide.SCOPE_ALL, cx, cy, cz);
 
 		List<Piece> layer = List.of(), upper = List.of(), foreign = List.of();
 		Piece next = null;
@@ -139,16 +139,19 @@ final class GuideRenderer {
 			next = ClientGuide.nextPiece();
 		}
 		float[][] candLines = showCand ? candidateLines(mc, cand) : null;
-		final int mode = ClientGuide.mode;
-		boolean hidden = mode == ClientGuide.MODE_HIDDEN;
-		final List<Piece> fl = hidden ? List.of() : layer, fu = hidden ? List.of() : upper, ff = hidden ? List.of() : foreign;
+		final int scope = ClientGuide.scope;
+		boolean hidden = scope == ClientGuide.SCOPE_HIDDEN;
+		// 段ごと: 今の段＋上の段を薄く / 1個ずつ: 次の 1 個だけ / 全部: 今の段＋それ以外の全部（全体像のメッシュ）
+		final List<Piece> fl = hidden || scope == ClientGuide.SCOPE_SINGLE ? List.of() : layer;
+		final List<Piece> fu = scope == ClientGuide.SCOPE_LAYER ? upper : List.of();
+		final List<Piece> ff = hidden ? List.of() : foreign;
 		final Piece fnn = hidden ? null : next;
 		double time = (System.currentTimeMillis() % 100000L) / 1000.0;
 		float pulse = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 1.1));
 		// ゆっくりの明滅（2.4 秒）
 		float slow = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 2.4));
 		double bob = 0.18 * Math.sin(time * Math.PI * 2 / 1.6);
-		boolean vivid = mode == ClientGuide.MODE_VIVID;
+		boolean vivid = ClientGuide.vivid;
 
 		PoseStack ps = ctx.poseStack();
 		ps.pushPose();
@@ -201,33 +204,40 @@ final class GuideRenderer {
 	private static OverviewMesh candMesh, siteMesh;
 	private static Object candKey;
 	private static int siteVer = -1;
+	private static boolean siteVivid;
 	private static long lastFpsLog;
 
-	/** 候補中は設計図の全部品を、建設中は H で済みでない全部品を薄く出す。 */
+	/** 候補中は設計図の全部品を薄く、建設中の「全部」は済みでない全部品（今の段は別に描く）を今の段と同じ濃さで出す。 */
 	private static void drawOverview(LevelRenderContext ctx, Minecraft mc, GuideNet.CandidatePayload cand, boolean siteOverview,
 			double cx, double cy, double cz) {
 		OverviewMesh m = null;
 		if (cand != null) {
 			if (candKey != cand) {
 				candKey = cand;
-				candMesh = OverviewMesh.build(ClientGuide.candPieces, null, 0.22f);
+				candMesh = OverviewMesh.build(ClientGuide.candPieces, null, Integer.MIN_VALUE, false);
 			}
 			m = candMesh;
 		} else if (siteOverview) {
-			if (siteVer != ClientGuide.version || siteMesh == null) {
+			if (siteVer != ClientGuide.version || siteMesh == null || siteVivid != ClientGuide.vivid) {
 				siteVer = ClientGuide.version;
-				siteMesh = OverviewMesh.build(ClientGuide.pieces, ClientGuide.done, 0.16f);
+				siteVivid = ClientGuide.vivid;
+				Piece n = ClientGuide.nextPiece();
+				siteMesh = OverviewMesh.build(ClientGuide.pieces, ClientGuide.done, n == null ? Integer.MIN_VALUE : n.y3(), siteVivid);
 			}
 			m = siteMesh;
 		}
 		if (m == null || m.quads == 0) return;
 		final OverviewMesh fm = m;
+		double time = (System.currentTimeMillis() % 100000L) / 1000.0;
+		float slow = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 2.4));
+		float target = cand != null ? 0.38f : (ClientGuide.vivid ? 0.6f + 0.15f * slow : 0.30f + 0.25f * slow);
+		final int alpha = Math.round(faceAlpha(target) * 255) << 24;
 		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.debugFilledBox(), (pose, vc) -> {
 			float[] p = fm.pos;
 			float ox = (float) cx, oy = (float) cy, oz = (float) cz;
 			double rx = cx - ox, ry = cy - oy, rz = cz - oz;
 			for (int q = 0; q < fm.quads; q++) {
-				int c = fm.col[q], k = q * 12;
+				int c = alpha | fm.col[q], k = q * 12;
 				for (int i = 0; i < 4; i++) {
 					vc.addVertex(pose, (float) (p[k + i * 3] - ox - rx), (float) (p[k + i * 3 + 1] - oy - ry), (float) (p[k + i * 3 + 2] - oz - rz)).setColor(c);
 				}
