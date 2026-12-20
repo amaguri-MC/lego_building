@@ -59,6 +59,7 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 				ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
 				ServerLevel lvl = pl.level();
 				stage = lvl;
+				pl.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
 				BlockPos f = pl.blockPosition();
 				BlockPos O = new BlockPos(f.getX() - 4, f.getY() - 1, f.getZ() - 16);
 				for (int dx = 0; dx < 10; dx++) for (int dz = 0; dz < 7; dz++) LegoApi.WORLD.placeBaseplate(lvl, O.offset(dx, 0, dz));
@@ -89,15 +90,15 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 			int ox = o[0], oy = o[1], oz = o[2];
 			sp.getServer().runCommand("time set 6000");
 			sp.getServer().runCommand("weather clear");
-			sp.getServer().runCommand("gamemode creative @a");
 			String overview = String.format("tp @a %d.5 %d %d.5 facing %d %d %d", ox + 5, oy + 4, oz + 16, ox + 4, oy + 3, oz + 3);
 			sp.getServer().runCommand(overview);
+			ctx.runOnClient(mc -> mc.options.hideGui = true);
 			ctx.waitTicks(10);
 			sp.getConnection().waitForChunksRender(6000);
 			ctx.takeScreenshot("world_1_built");
 
 			// 予告: 近づいて手前の基礎板を狙う
-			sp.getServer().runCommand(String.format("tp @a %d.5 %d %d.5", ox + 3, oy + 1, oz + 8));
+			sp.getServer().runCommand(String.format("tp @a %d.5 %d %d.5", ox + 3, oy + 1, oz + 9));
 			ctx.waitTicks(5);
 			ctx.getInput().lookAt(new BlockPos(ox + 3, oy, oz + 5));
 			ctx.waitTicks(3);
