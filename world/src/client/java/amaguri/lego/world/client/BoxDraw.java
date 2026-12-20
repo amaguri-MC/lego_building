@@ -1,5 +1,6 @@
 package amaguri.lego.world.client;
 
+import amaguri.lego.core.PieceType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Quaternionf;
@@ -43,25 +44,44 @@ public final class BoxDraw {
 	}
 
 	/**
-	 * レゴ部品の形（本体＋上のポッチ）。中心 (cx,cy,cz) は本体の中心。sx,sz はポッチ数、h はプレート単位の高さ。
-	 * scale を掛けた大きさで描く（1 = 実寸）。
+	 * レゴ部品の形（占めるマスを列ごとの箱にまとめて出す＋上面のポッチ）。中心 (cx,cy,cz) は足あと×高さの箱の中心。
+	 * scale を掛けた大きさで描く（1 = 実寸）。スロープの斜めは段々で表す。
 	 */
 	public static void piece(VertexConsumer vc, PoseStack.Pose pose, float cx, float cy, float cz, Quaternionf q,
-			int sx, int h, int sz, float scale, int argb) {
-		float hx = sx * scale / 2f, hy = h / 3f * scale / 2f, hz = sz * scale / 2f;
-		box(vc, pose, cx, cy, cz, q, hx, hy, hz, argb);
+			PieceType t, int rot, float scale, int argb) {
+		int sx = (rot & 1) == 0 ? t.w() : t.d(), sz = (rot & 1) == 0 ? t.d() : t.w(), h = t.h();
+		int[] occ = t.occupiedCells();
+		// 列 (u,v) ごとに占める段のビット
+		long[][] cols = new long[t.w()][t.d()];
+		for (int i = 0; i < occ.length; i += 3) cols[occ[i]][occ[i + 1]] |= 1L << occ[i + 2];
+		Vector3f off = new Vector3f();
+		for (int u = 0; u < t.w(); u++) {
+			for (int v = 0; v < t.d(); v++) {
+				long bits = cols[u][v];
+				int dx = t.rx(rot, u, v), dz = t.rz(rot, u, v);
+				int s = 0;
+				while (s < h) {
+					if ((bits >> s & 1) == 0) { s++; continue; }
+					int e = s;
+					while (e + 1 < h && (bits >> (e + 1) & 1) != 0) e++;
+					float ly = ((s + e + 1) / 2f) / 3f - h / 6f;
+					off.set((dx + 0.5f - sx / 2f) * scale, ly * scale, (dz + 0.5f - sz / 2f) * scale);
+					if (q != null) q.transform(off);
+					box(vc, pose, cx + off.x, cy + off.y, cz + off.z, q, 0.5f * scale, (e - s + 1) / 6f * scale, 0.5f * scale, argb);
+					s = e + 1;
+				}
+			}
+		}
 		float sh = 0.177f * scale, sr = 0.3f * scale;
-		// ポッチは少し明るく
 		int a = argb & 0xFF000000;
 		int r = Math.min(255, ((argb >> 16) & 0xFF) + 12), g = Math.min(255, ((argb >> 8) & 0xFF) + 12), b = Math.min(255, (argb & 0xFF) + 12);
 		int studCol = a | (r << 16) | (g << 8) | b;
-		Vector3f off = new Vector3f();
-		for (int i = 0; i < sx; i++) {
-			for (int j = 0; j < sz; j++) {
-				off.set(-hx + (i + 0.5f) * scale, hy + sh / 2f, -hz + (j + 0.5f) * scale);
-				if (q != null) q.transform(off);
-				box(vc, pose, cx + off.x, cy + off.y, cz + off.z, q, sr, sh / 2f, sr, studCol);
-			}
+		int[] st = t.studCells();
+		for (int i = 0; i < st.length; i += 2) {
+			int dx = t.rx(rot, st[i], st[i + 1]), dz = t.rz(rot, st[i], st[i + 1]);
+			off.set((dx + 0.5f - sx / 2f) * scale, (h / 6f) * scale + sh / 2f, (dz + 0.5f - sz / 2f) * scale);
+			if (q != null) q.transform(off);
+			box(vc, pose, cx + off.x, cy + off.y, cz + off.z, q, sr, sh / 2f, sr, studCol);
 		}
 	}
 }

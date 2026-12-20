@@ -237,6 +237,40 @@ public class WorldGameTest {
 		});
 	}
 
+	@GameTest(maxTicks = 100)
+	public void archAndSlope(GameTestHelper helper) {
+		ensureCells();
+		ServerLevel level = helper.getLevel();
+		BlockPos o = helper.absolutePos(new BlockPos(1, 1, 1));
+		clear(level, o, 5, 4, 3);
+		for (int dx = 0; dx < 4; dx++) W.placeBaseplate(level, o.offset(dx, 0, 0));
+		int y3 = (o.getY() + 1) * 3;
+		// アーチ（rot1 で X 方向に 4）: 両端の足だけが基礎板につながる
+		Piece arch = W.place(level, null, T("arch_1x4"), LegoColor.DARK_RED, o.getX(), y3, o.getZ(), 1);
+		helper.assertTrue(arch != null, "アーチを置ける");
+		// アーチの下の空洞には部品を置ける
+		Piece under = W.place(level, null, T("plate_1x1"), LegoColor.WHITE, o.getX() + 1, y3, o.getZ(), 0);
+		helper.assertTrue(under != null, "アーチの空洞に置ける");
+		helper.assertTrue(W.place(level, null, T("plate_1x1"), LegoColor.WHITE, o.getX() + 1, y3 + 2, o.getZ(), 0) == null, "アーチの上の段とは重なる");
+		// 上にスロープ（rot3: X 方向に 2）
+		Piece slope = W.place(level, null, T("slope_1x2"), LegoColor.RED, o.getX(), y3 + 3, o.getZ(), 3);
+		helper.assertTrue(slope != null && slope.sx() == 2, "スロープを rot3 で置ける");
+		// マスの見た目データ: アーチの上の段に種類・向き・段が入る
+		var cell = LegoApi.CELLS.read(level, new BlockPos(o.getX() + 1, o.getY() + 1, o.getZ()));
+		int m = cell.meta()[2];
+		helper.assertValueEqual(cell.ids()[2], arch.id(), "アーチの上の段");
+		helper.assertValueEqual(CellRenderData.typeIndex(m), PieceType.all().indexOf(T("arch_1x4")), "meta の種類");
+		helper.assertValueEqual(CellRenderData.rot(m), 1, "meta の向き");
+		helper.assertValueEqual(CellRenderData.layer(m), 2, "meta の段");
+		helper.assertValueEqual(cell.ids()[0], under.id(), "空洞の段には下の部品");
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(alive(level, arch), "両足で立つアーチは残る");
+			helper.assertTrue(alive(level, under), "空洞の中の部品も残る");
+			helper.assertTrue(alive(level, slope), "アーチの上のスロープも残る");
+			helper.succeed();
+		});
+	}
+
 	@GameTest(maxTicks = 200, padding = 16)
 	public void perf2000(GameTestHelper helper) {
 		ensureCells();

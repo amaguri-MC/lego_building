@@ -24,7 +24,8 @@ public final class DebrisClient {
 	static final class Active {
 		final Debris.Chip chip;
 		final Debris.Sim sim;
-		final int sx, h, sz, argb;
+		final PieceType type;
+		final int argb;
 		final Group group;
 		double px, py, pz;
 		float pangle;
@@ -35,10 +36,7 @@ public final class DebrisClient {
 			group = g;
 			sim = new Debris.Sim(c, Debris.halfHeight(c));
 			PieceType t = LegoItems.typeByIndex(c.type());
-			int w = t == null ? 1 : t.w(), d = t == null ? 1 : t.d();
-			sx = c.rot() == 0 ? w : d;
-			sz = c.rot() == 0 ? d : w;
-			h = t == null ? 1 : t.h();
+			type = t == null ? PieceType.byId("plate_1x1") : t;
 			LegoColor[] cs = LegoColor.values();
 			argb = 0xFF000000 | (c.color() >= 0 && c.color() < cs.length ? cs[c.color()].rgb() : 0xFFFFFF);
 			px = sim.x;
@@ -92,7 +90,7 @@ public final class DebrisClient {
 	}
 
 	/** 描く塊を集める（描画スレッドで、提出する前に呼ぶ）。 */
-	record Snap(float x, float y, float z, float ax, float ay, float az, float angle, int sx, int h, int sz, int argb) {}
+	record Snap(float x, float y, float z, float ax, float ay, float az, float angle, PieceType type, int rot, int argb) {}
 
 	static List<Snap> snapshot(double camX, double camY, double camZ, float partial) {
 		List<Snap> out = new ArrayList<>(ACTIVE.size());
@@ -102,7 +100,7 @@ public final class DebrisClient {
 			double z = a.pz + (a.sim.z - a.pz) * partial;
 			float ang = a.pangle + (a.sim.angle - a.pangle) * partial;
 			out.add(new Snap((float) (x - camX), (float) (y - camY), (float) (z - camZ),
-					a.chip.ax(), a.chip.ay(), a.chip.az(), ang, a.sx, a.h, a.sz, a.argb));
+					a.chip.ax(), a.chip.ay(), a.chip.az(), ang, a.type, a.chip.rot() & 3, a.argb));
 		}
 		return out;
 	}
@@ -111,7 +109,7 @@ public final class DebrisClient {
 		Quaternionf q = new Quaternionf();
 		for (Snap s : snap) {
 			q.identity().rotateAxis(s.angle(), s.ax(), s.ay(), s.az());
-			BoxDraw.piece(vc, pose, s.x(), s.y(), s.z(), q, s.sx(), s.h(), s.sz(), Debris.SCALE, s.argb());
+			BoxDraw.piece(vc, pose, s.x(), s.y(), s.z(), q, s.type(), s.rot(), Debris.SCALE, s.argb());
 		}
 	}
 

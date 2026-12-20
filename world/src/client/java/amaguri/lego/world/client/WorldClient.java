@@ -3,6 +3,7 @@ package amaguri.lego.world.client;
 import amaguri.lego.api.CellRenderData;
 import amaguri.lego.api.LegoApi;
 import amaguri.lego.core.LegoColor;
+import amaguri.lego.core.Piece;
 import amaguri.lego.core.PieceType;
 import amaguri.lego.world.Debris;
 import amaguri.lego.world.FreePlace;
@@ -36,8 +37,8 @@ public final class WorldClient {
 
 	/** 部品を回す（既定 R）。 */
 	public static KeyMapping ROTATE;
-	/** 今の向きの切り替え（true = 90° 回す）。 */
-	public static boolean rotToggle;
+	/** 「部品を回す」キーで回した回数（0〜3）。 */
+	public static int rotTurns;
 
 	/** 予告の置き場所（テスト用に公開）。valid = 置ける。 */
 	public record Preview(PieceType type, LegoColor color, int x, int y3, int z, int rot, boolean valid) {}
@@ -46,15 +47,15 @@ public final class WorldClient {
 		ROTATE = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.legobuild.rotate", 82 /* GLFW_KEY_R */, KeyMapping.Category.GAMEPLAY));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (ROTATE.consumeClick()) {
-				rotToggle = !rotToggle;
+				rotTurns = (rotTurns + 1) & 3;
 				if (mc.getConnection() != null && ClientPlayNetworking.canSend(RotatePayload.TYPE)) {
-					ClientPlayNetworking.send(new RotatePayload(rotToggle));
+					ClientPlayNetworking.send(new RotatePayload(rotTurns));
 				}
 			}
 		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
 			// 入り直したらサーバーの覚えている向きと合わせる
-			if (ClientPlayNetworking.canSend(RotatePayload.TYPE)) sender.sendPacket(new RotatePayload(rotToggle));
+			if (ClientPlayNetworking.canSend(RotatePayload.TYPE)) sender.sendPacket(new RotatePayload(rotTurns));
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> DebrisClient.clear());
 		ClientPlayNetworking.registerGlobalReceiver(Debris.Payload.TYPE, (p, ctx) -> DebrisClient.add(p));
@@ -87,20 +88,19 @@ public final class WorldClient {
 		ClientLevel level = mc.level;
 		BlockPos clicked = bhr.getBlockPos();
 		boolean cell = LegoWorldImpl.isLegoCell(level.getBlockState(clicked));
-		int rot = FreePlace.rotFor(mc.player.getDirection(), rotToggle);
+		int rot = FreePlace.rotFor(mc.player.getDirection(), rotTurns);
 		FreePlace.Occupancy occ = occupancy(level);
 		int[] p = FreePlace.compute(t, rot, bhr.getLocation(), bhr.getDirection(), clicked, cell, occ);
-		int sx = rot == 0 ? t.w() : t.d(), sz = rot == 0 ? t.d() : t.w();
 		boolean valid = true;
-		for (int y = p[1]; y < p[1] + t.h() && valid; y++)
-			for (int x = p[0]; x < p[0] + sx && valid; x++)
-				for (int z = p[2]; z < p[2] + sz && valid; z++) {
-					if (occ.idAt(x, y, z) != 0) { valid = false; break; }
-					BlockPos bp = new BlockPos(x, Math.floorDiv(y, 3), z);
-					if (level.isOutsideBuildHeight(bp.getY())) { valid = false; break; }
-					BlockState s = level.getBlockState(bp);
-					if (!(s.isAir() || s.canBeReplaced() || LegoWorldImpl.isLegoCell(s))) valid = false;
-				}
+		int[] cells = new Piece(-1, t, LegoColor.WHITE, p[0], p[1], p[2], rot).worldCells();
+		for (int i = 0; i < cells.length && valid; i += 3) {
+			int x = cells[i], y = cells[i + 1], z = cells[i + 2];
+			if (occ.idAt(x, y, z) != 0) { valid = false; break; }
+			BlockPos bp = new BlockPos(x, Math.floorDiv(y, 3), z);
+			if (level.isOutsideBuildHeight(bp.getY())) { valid = false; break; }
+			BlockState s = level.getBlockState(bp);
+			if (!(s.isAir() || s.canBeReplaced() || LegoWorldImpl.isLegoCell(s))) valid = false;
+		}
 		return new Preview(t, LegoApi.PIECES.color(st), p[0], p[1], p[2], rot, valid);
 	}
 
@@ -118,13 +118,13 @@ public final class WorldClient {
 		ctx.submitNodeCollector().submitCustomGeometry(ps, RenderTypes.debugFilledBox(), (pose, vc) -> {
 			DebrisClient.emit(snap, pose, vc);
 			if (pv != null) {
-				int sx = pv.rot() == 0 ? pv.type().w() : pv.type().d();
-				int sz = pv.rot() == 0 ? pv.type().d() : pv.type().w();
+				int sx = (pv.rot() & 1) == 0 ? pv.type().w() : pv.type().d();
+				int sz = (pv.rot() & 1) == 0 ? pv.type().d() : pv.type().w();
 				float cx = (float) (pv.x() + sx / 2.0 - c.x);
 				float cy = (float) (pv.y3() / 3.0 + pv.type().h() / 6.0 - c.y);
 				float cz = (float) (pv.z() + sz / 2.0 - c.z);
 				int argb = pv.valid() ? (0x70 << 24) | pv.color().rgb() : 0x60FF3030;
-				BoxDraw.piece(vc, pose, cx, cy, cz, null, sx, pv.type().h(), sz, 1.0f, argb);
+				BoxDraw.piece(vc, pose, cx, cy, cz, null, pv.type(), pv.rot(), 1.0f, argb);
 			}
 		});
 		ps.popPose();

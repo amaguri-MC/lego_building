@@ -81,7 +81,11 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 				for (int i = 0; i < 8; i++) w.placeInternal(lvl, null, T("brick_1x2"), top[i], x + i, y0 + 19, z, 0, true);
 				// 左手前に小さな家
 				w.placeInternal(lvl, null, T("brick_2x4"), LegoColor.TAN, O.getX() + 6, y0, O.getZ() + 5, 1, true);
-				w.placeInternal(lvl, null, T("brick_1x4"), LegoColor.RED, O.getX() + 6, y0 + 3, O.getZ() + 5, 1, true);
+				w.placeInternal(lvl, null, T("slope_4x2"), LegoColor.RED, O.getX() + 6, y0 + 3, O.getZ() + 5, 2, true);
+				// 右手前にアーチ
+				w.placeInternal(lvl, null, T("arch_1x4"), LegoColor.DARK_RED, O.getX() + 0, y0, O.getZ() + 5, 1, true);
+				// 橋の上にもスロープ（崩れて飛ぶ）
+				w.placeInternal(lvl, null, T("slope_2x2"), LegoColor.GREEN, x + 3, y0 + 22, z, 2, true);
 				pl.setItemInHand(InteractionHand.MAIN_HAND, LegoApi.PIECES.stack(T("brick_2x4"), LegoColor.RED, 16));
 				// 全体を見る台
 				lvl.setBlock(new BlockPos(O.getX() + 5, O.getY() + 3, O.getZ() + 16), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
@@ -181,7 +185,7 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 					float cx = (float) (q.x() + q.sx() / 2.0 - c.x);
 					float cy = (float) (q.y3() / 3.0 + q.h() / 6.0 - c.y);
 					float cz = (float) (q.z() + q.sz() / 2.0 - c.z);
-					BoxDraw.piece(vc, p, cx, cy, cz, null, q.sx(), q.h(), q.sz(), 0.995f, 0xFF000000 | q.color().rgb());
+					BoxDraw.piece(vc, p, cx, cy, cz, null, q.type(), q.rot(), 0.995f, 0xFF000000 | q.color().rgb());
 				}
 			});
 			pose.popPose();

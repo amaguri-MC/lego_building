@@ -18,16 +18,25 @@ public final class FreePlace {
 		long idAt(int x, int y3, int z);
 	}
 
-	/** 向き: プレイヤーの向きに対して長い辺（rot=0 なら Z）が横向きになるように。toggle で 90° 回す。 */
-	public static int rotFor(Direction facing, boolean toggle) {
-		int r = facing.getAxis() == Direction.Axis.Z ? 1 : 0;
-		return toggle ? 1 - r : r;
+	/**
+	 * 向き（0〜3）: スロープの低い側（rot0 で −Z 側）がプレイヤーの方を向くように決め、turns 回 90° 回す。
+	 * 南を向く→0、西→1、北→2、東→3（rot は上から見て時計回り）。
+	 */
+	public static int rotFor(Direction facing, int turns) {
+		int r = switch (facing) {
+			case SOUTH -> 0;
+			case WEST -> 1;
+			case NORTH -> 2;
+			case EAST -> 3;
+			default -> 0;
+		};
+		return (r + turns) & 3;
 	}
 
 	/** 置き場所 {x, y3, z}。 */
 	public static int[] compute(PieceType type, int rot, Vec3 hit, Direction face, BlockPos clicked, boolean clickedIsCell, Occupancy occ) {
-		int sx = rot == 0 ? type.w() : type.d();
-		int sz = rot == 0 ? type.d() : type.w();
+		int sx = (rot & 1) == 0 ? type.w() : type.d();
+		int sz = (rot & 1) == 0 ? type.d() : type.w();
 		int h = type.h();
 		int nx = face.getStepX(), ny = face.getStepY(), nz = face.getStepZ();
 		int ax, az, y3;

@@ -49,8 +49,8 @@ public final class LegoWorldData extends SavedData {
 			PieceType t = LegoItems.typeByIndex((int) (meta & 0xFF));
 			int ci = (int) ((meta >> 8) & 0xFF);
 			if (t == null || ci >= LegoColor.values().length) continue;
-			int rot = (int) ((meta >> 16) & 1);
-			boolean isPaid = ((meta >> 17) & 1) != 0;
+			int rot = (int) ((meta >> 16) & 3);
+			boolean isPaid = ((meta >> 18) & 1) != 0;
 			int x = (int) a[i + 2];
 			int y3 = (int) (a[i + 3] >> 32);
 			int z = (int) a[i + 3];
@@ -65,7 +65,7 @@ public final class LegoWorldData extends SavedData {
 		int i = 0;
 		for (Piece p : structure.pieces()) {
 			long meta = LegoItems.typeIndex(p.type()) | ((long) p.color().ordinal() << 8) | ((long) p.rot() << 16)
-					| (paid.contains(p.id()) ? 1L << 17 : 0);
+					| (paid.contains(p.id()) ? 1L << 18 : 0);
 			a[i++] = p.id();
 			a[i++] = meta;
 			a[i++] = p.x();

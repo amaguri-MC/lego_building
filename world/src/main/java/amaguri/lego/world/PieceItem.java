@@ -54,8 +54,8 @@ public class PieceItem extends Item {
 			z = target.z();
 			rot = target.rot();
 		} else {
-			boolean toggle = player != null && LegoWorldImpl.rotToggle(player.getUUID());
-			rot = FreePlace.rotFor(player == null ? ctx.getHorizontalDirection() : player.getDirection(), toggle);
+			int turns = player == null ? 0 : LegoWorldImpl.rotTurns(player.getUUID());
+			rot = FreePlace.rotFor(player == null ? ctx.getHorizontalDirection() : player.getDirection(), turns);
 			int[] p = FreePlace.compute(type, rot, ctx.getClickLocation(), ctx.getClickedFace(), ctx.getClickedPos(),
 					LegoWorldImpl.isLegoCell(level.getBlockState(ctx.getClickedPos())), LegoWorldImpl.occupancy(level));
 			x = p[0];

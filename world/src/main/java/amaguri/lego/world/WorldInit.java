@@ -23,7 +23,7 @@ public final class WorldInit {
 		PayloadTypeRegistry.serverboundPlay().register(RotatePayload.TYPE, RotatePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Debris.Payload.TYPE, Debris.Payload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(RotatePayload.TYPE,
-				(p, ctx) -> LegoWorldImpl.setRotToggle(ctx.player().getUUID(), p.toggle()));
+				(p, ctx) -> LegoWorldImpl.setRotTurns(ctx.player().getUUID(), p.turns()));
 
 		// 次元を読み込んだらレゴの世界も読んでおく（足場が壊れたのに気づけるように）
 		ServerLevelEvents.LOAD.register((server, level) -> LegoWorldImpl.data(level));

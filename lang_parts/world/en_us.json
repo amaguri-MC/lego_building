@@ -40,5 +40,13 @@
  "color.legobuild.blue": "青",
  "color.legobuild.light_blue": "水色",
  "color.legobuild.water": "水",
- "color.legobuild.sand_green": "くすみ緑"
+ "color.legobuild.sand_green": "くすみ緑",
+ "item.legobuild.slope_1x2": "1x2スロープ",
+ "item.legobuild.slope_inv_1x2": "1x2逆スロープ",
+ "item.legobuild.slope_2x2": "2x2スロープ",
+ "item.legobuild.slope_inv_2x2": "2x2逆スロープ",
+ "item.legobuild.slope_4x2": "4x2スロープ",
+ "item.legobuild.slope_inv_4x2": "4x2逆スロープ",
+ "item.legobuild.arch_1x4": "1x4アーチ",
+ "item.legobuild.arch_1x6x2": "1x6x2アーチ"
 }

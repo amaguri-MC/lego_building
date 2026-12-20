@@ -53,7 +53,7 @@ public final class LegoWorldImpl implements LegoApi.World {
 	private LegoWorldImpl() {}
 
 	private static final Map<ServerLevel, LegoWorldData> CACHE = new IdentityHashMap<>();
-	private static final Map<UUID, Boolean> ROT = new ConcurrentHashMap<>();
+	private static final Map<UUID, Integer> ROT = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_BREAK = new ConcurrentHashMap<>();
 	/** 自分で lego_cell を書いている最中（外から消えたと見なさない）。 */
 	private static boolean writing;
@@ -81,12 +81,13 @@ public final class LegoWorldImpl implements LegoApi.World {
 		LAST_BREAK.clear();
 	}
 
-	public static boolean rotToggle(UUID player) {
-		return ROT.getOrDefault(player, false);
+	/** 「部品を回す」キーで回した回数（0〜3）。 */
+	public static int rotTurns(UUID player) {
+		return ROT.getOrDefault(player, 0);
 	}
 
-	static void setRotToggle(UUID player, boolean v) {
-		ROT.put(player, v);
+	static void setRotTurns(UUID player, int v) {
+		ROT.put(player, v & 3);
 	}
 
 	// ---- ブロックの判定 ----
@@ -137,18 +138,31 @@ public final class LegoWorldImpl implements LegoApi.World {
 		};
 	}
 
-	/** 部品がかかるブロック位置。 */
-	static List<BlockPos> blocksOf(int x, int y3, int z, int sx, int h, int sz) {
-		List<BlockPos> out = new ArrayList<>();
-		int b0 = Math.floorDiv(y3, 3), b1 = Math.floorDiv(y3 + h - 1, 3);
-		for (int by = b0; by <= b1; by++)
-			for (int bx = x; bx < x + sx; bx++)
-				for (int bz = z; bz < z + sz; bz++) out.add(new BlockPos(bx, by, bz));
-		return out;
+	/** 部品が占めるマスのあるブロック位置（アーチの空洞だけのブロックは含まない）。 */
+	public static List<BlockPos> blocksOf(Piece p) {
+		LinkedHashSet<BlockPos> out = new LinkedHashSet<>();
+		int[] c = p.worldCells();
+		for (int i = 0; i < c.length; i += 3) out.add(new BlockPos(c[i], Math.floorDiv(c[i + 1], 3), c[i + 2]));
+		return new ArrayList<>(out);
 	}
 
-	static List<BlockPos> blocksOf(Piece p) {
-		return blocksOf(p.x(), p.y3(), p.z(), p.sx(), p.h(), p.sz());
+	/** 世界の差 (dx,dz) → 部品の中の u,v（CONTRACT §2 の式の逆）。 */
+	public static int localU(PieceType t, int rot, int dx, int dz) {
+		return switch (rot & 3) {
+			case 0 -> dx;
+			case 1 -> dz;
+			case 2 -> t.w() - 1 - dx;
+			default -> t.w() - 1 - dz;
+		};
+	}
+
+	public static int localV(PieceType t, int rot, int dx, int dz) {
+		return switch (rot & 3) {
+			case 0 -> dz;
+			case 1 -> t.d() - 1 - dx;
+			case 2 -> t.d() - 1 - dz;
+			default -> dx;
+		};
 	}
 
 	/** 構造の今の中身でマスの見た目を書き直す。 */
@@ -162,14 +176,19 @@ public final class LegoWorldImpl implements LegoApi.World {
 			for (BlockPos pos : blocks) {
 				long[] ids = new long[3];
 				byte[] colors = {-1, -1, -1};
+				int[] meta = new int[3];
 				for (int sub = 0; sub < 3; sub++) {
-					Piece p = d.structure.occupied(pos.getX(), pos.getY() * 3 + sub, pos.getZ());
+					int y3 = pos.getY() * 3 + sub;
+					Piece p = d.structure.occupied(pos.getX(), y3, pos.getZ());
 					if (p != null) {
 						ids[sub] = p.id();
 						colors[sub] = (byte) p.color().ordinal();
+						int dx = pos.getX() - p.x(), dz = pos.getZ() - p.z();
+						meta[sub] = CellRenderData.meta(LegoItems.typeIndex(p.type()), p.rot(),
+								localU(p.type(), p.rot(), dx, dz), localV(p.type(), p.rot(), dx, dz), y3 - p.y3());
 					}
 				}
-				if (!cells.write(level, pos, new CellRenderData(ids, colors))) ok = false;
+				if (!cells.write(level, pos, new CellRenderData(ids, colors, meta))) ok = false;
 			}
 		} finally {
 			writing = was;
@@ -181,7 +200,7 @@ public final class LegoWorldImpl implements LegoApi.World {
 
 	/** 置けるか（重ならない・ブロックが無い・高さの範囲内）。 */
 	public boolean canPlace(ServerLevel level, PieceType type, int x, int y3, int z, int rot) {
-		if (type == null || (rot != 0 && rot != 1)) return false;
+		if (type == null || rot < 0 || rot > 3) return false;
 		LegoWorldData d = data(level);
 		Piece probe = new Piece(-1, type, LegoColor.WHITE, x, y3, z, rot);
 		if (d.structure.overlapping(probe) != null) return false;
