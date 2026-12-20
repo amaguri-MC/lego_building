@@ -421,7 +421,7 @@ public class FnGameTest {
 		BlockPos headAbs = helper.absolutePos(head);
 		helper.assertTrue(net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(helper.getLevel().getBlockState(headAbs))
 				.map(hh -> hh.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME)).orElse(false), "頭の側は家（HOME）の POI");
-		var v = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, new BlockPos(1, 2, 1));
+		var v = helper.spawn(net.minecraft.world.entity.EntityTypes.VILLAGER, new BlockPos(1, 2, 1));
 		helper.succeedWhen(() -> {
 			helper.assertTrue(helper.getLevel().getPoiManager().existsAtPosition(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME, headAbs),
 					"POI として登録される");
