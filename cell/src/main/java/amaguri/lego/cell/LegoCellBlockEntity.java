@@ -46,6 +46,7 @@ public class LegoCellBlockEntity extends BlockEntity implements RenderDataBlockE
 			colors[i] = data.colors()[i];
 		}
 		out.putIntArray("colors", colors);
+		out.putIntArray("meta", data.meta().clone());
 	}
 
 	@Override
@@ -54,11 +55,14 @@ public class LegoCellBlockEntity extends BlockEntity implements RenderDataBlockE
 		long[] ids = new long[3];
 		byte[] colors = {-1, -1, -1};
 		int[] c = in.getIntArray("colors").orElse(new int[0]);
+		int[] mt = in.getIntArray("meta").orElse(new int[0]);
+		int[] meta = new int[3];
 		for (int i = 0; i < 3; i++) {
 			ids[i] = in.getLongOr("id" + i, 0L);
 			if (i < c.length) colors[i] = (byte) c[i];
+			if (i < mt.length) meta[i] = mt[i];
 		}
-		CellRenderData next = CellInit.normalize(new CellRenderData(ids, colors));
+		CellRenderData next = CellInit.normalize(new CellRenderData(ids, colors, meta));
 		boolean changed = !CellInit.same(data, next);
 		data = next;
 		// クライアントで中身が変わったらチャンクを焼き直す（隣のマスの継ぎ目・面の省略も変わるので周りごと）

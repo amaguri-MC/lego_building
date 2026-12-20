@@ -25,19 +25,20 @@ public class CellGameTest {
 	}
 
 	private static boolean same(CellRenderData a, CellRenderData b) {
-		return Arrays.equals(a.ids(), b.ids()) && Arrays.equals(a.colors(), b.colors());
+		return Arrays.equals(a.ids(), b.ids()) && Arrays.equals(a.colors(), b.colors()) && Arrays.equals(a.meta(), b.meta());
 	}
 
 	@GameTest
 	public void writeReadShape(GameTestHelper h) {
 		ServerLevel lvl = h.getLevel();
 		BlockPos p = h.absolutePos(new BlockPos(1, 2, 1));
-		CellRenderData d = new CellRenderData(new long[] {5, 0, 7}, new byte[] {3, -1, 8});
+		CellRenderData d = new CellRenderData(new long[] {5, 0, 7}, new byte[] {3, -1, 8},
+			new int[] {CellRenderData.meta(22, 3, 1, 0, 1), 0, CellRenderData.meta(26, 1, 0, 3, 2)});
 		if (!LegoApi.CELLS.write(lvl, p, d)) h.fail("write が false");
 		BlockState st = lvl.getBlockState(p);
 		if (!st.is(cellBlock())) h.fail("lego_cell になっていない: " + st);
 		CellRenderData r = LegoApi.CELLS.read(lvl, p);
-		if (!same(d, r)) h.fail("読み戻しが違う: " + Arrays.toString(r.ids()) + " " + Arrays.toString(r.colors()));
+		if (!same(d, r)) h.fail("読み戻しが違う: " + Arrays.toString(r.ids()) + " " + Arrays.toString(r.colors()) + " " + Arrays.toString(r.meta()));
 
 		// 形: 下段と上段の 2 つの箱
 		List<AABB> boxes = st.getShape(lvl, p).toAabbs();
@@ -55,7 +56,7 @@ public class CellGameTest {
 		if (st.getPistonPushReaction() != PushReaction.BLOCK) h.fail("ピストンで動く: " + st.getPistonPushReaction());
 
 		// 1 段だけ（1/3 の厚み）
-		CellRenderData one = new CellRenderData(new long[] {0, 9, 0}, new byte[] {-1, 2, -1});
+		CellRenderData one = new CellRenderData(new long[] {0, 9, 0}, new byte[] {-1, 2, -1}, new int[] {0, CellRenderData.meta(27, 2, 0, 4, 5), 0});
 		LegoApi.CELLS.write(lvl, p, one);
 		List<AABB> mid = lvl.getBlockState(p).getShape(lvl, p).toAabbs();
 		if (mid.size() != 1 || Math.abs(mid.get(0).minY - 1 / 3.0) > eps || Math.abs(mid.get(0).maxY - 2 / 3.0) > eps) {

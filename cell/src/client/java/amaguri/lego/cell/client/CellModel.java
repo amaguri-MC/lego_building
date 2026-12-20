@@ -105,6 +105,81 @@ public final class CellModel implements BlockStateModel, FabricBlockStateModel {
 		}
 	}
 
+	/** 描画中の 1 段分の情報（部品の形と、部品の中のどこか）。 */
+	private static final class Ctx {
+		Around a;
+		int sub;
+		long id;
+		int rgb, dark;
+		PieceShape sh;
+		int rot, u, v, layer;
+
+		/** 部品の中の向き (du,dv) → 世界の dx。 */
+		int wdx(int du, int dv) {
+			return switch (rot) {
+				case 0 -> du;
+				case 1 -> -dv;
+				case 2 -> -du;
+				default -> dv;
+			};
+		}
+
+		int wdz(int du, int dv) {
+			return switch (rot) {
+				case 0 -> dv;
+				case 1 -> du;
+				case 2 -> -dv;
+				default -> -du;
+			};
+		}
+
+		/** 世界の向き (dx,dz) → 部品の中の du。 */
+		int ldu(int dx, int dz) {
+			return switch (rot) {
+				case 0 -> dx;
+				case 1 -> dz;
+				case 2 -> -dx;
+				default -> -dz;
+			};
+		}
+
+		int ldv(int dx, int dz) {
+			return switch (rot) {
+				case 0 -> dz;
+				case 1 -> -dx;
+				case 2 -> -dz;
+				default -> dx;
+			};
+		}
+
+		/** 部品の中の連続座標 (U,V: ブロック, Y: プレート) → このブロックの中の座標。 */
+		float[] pt(float uu, float vv, float yy) {
+			float pu = uu - u, pv = vv - v;
+			float x, z;
+			switch (rot) {
+				case 0 -> { x = pu; z = pv; }
+				case 1 -> { x = 1 - pv; z = pu; }
+				case 2 -> { x = 1 - pu; z = 1 - pv; }
+				default -> { x = pv; z = 1 - pu; }
+			}
+			return new float[] {x, (sub + yy - layer) * SUB, z};
+		}
+
+		float[] nrm(float nu, float nv, float ny) {
+			return switch (rot) {
+				case 0 -> new float[] {nu, ny, nv};
+				case 1 -> new float[] {-nv, ny, nu};
+				case 2 -> new float[] {-nu, ny, -nv};
+				default -> new float[] {nv, ny, -nu};
+			};
+		}
+
+		/** 部品の中の向き (du, dl, dv) の隣の段の部品 id。 */
+		long idLocal(int du, int dl, int dv) {
+			return a.id(wdx(du, dv), sub + dl, wdz(du, dv));
+		}
+	}
+
 	@Override
 	public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
 			Predicate<Direction> cullTest) {
@@ -112,29 +187,67 @@ public final class CellModel implements BlockStateModel, FabricBlockStateModel {
 		if (!(o instanceof CellRenderData data)) return;
 		Around a = new Around(level, pos);
 		a.d[13] = data;
+		LegoColor[] all = LegoColor.values();
 		for (int sub = 0; sub < 3; sub++) {
 			long id = data.ids()[sub];
 			if (id == 0) continue;
 			int ci = data.colors()[sub];
-			LegoColor[] all = LegoColor.values();
-			int rgb = ci >= 0 && ci < all.length ? all[ci].rgb() : 0xFF00FF;
-			emitSub(emitter, a, sub, id, rgb, cullTest);
+			Ctx c = new Ctx();
+			c.a = a;
+			c.sub = sub;
+			c.id = id;
+			c.rgb = ci >= 0 && ci < all.length ? all[ci].rgb() : 0xFF00FF;
+			c.dark = scale(c.rgb, SEAM_DARK);
+			int m = data.meta() != null && data.meta().length > sub ? data.meta()[sub] : 0;
+			PieceShape sh = PieceShape.of(CellRenderData.typeIndex(m));
+			c.rot = CellRenderData.rot(m);
+			c.u = CellRenderData.u(m);
+			c.v = CellRenderData.v(m);
+			c.layer = CellRenderData.layer(m);
+			c.sh = sh != null && sh.inside(c.u, c.v, c.layer) ? sh : null;
+			emitCell(emitter, c, cullTest);
 		}
 	}
 
-	private void emitSub(QuadEmitter e, Around a, int sub, long id, int rgb, Predicate<Direction> cullTest) {
+	private void emitCell(QuadEmitter e, Ctx c, Predicate<Direction> cullTest) {
+		PieceShape sh = c.sh;
+		if (sh != null && sh.kind == PieceShape.SLOPE && c.v == 0 && c.layer == 1) {
+			emitSlope(e, c, false);
+			return;
+		}
+		if (sh != null && sh.kind == PieceShape.SLOPE_INV && c.v == 0 && c.layer == 1) {
+			emitSlope(e, c, true);
+			return;
+		}
+		if (sh != null && sh.kind == PieceShape.ARCH) {
+			int low = sh.lowest(c.u, c.v);
+			float maxC = 0;
+			for (int i = 0; i <= ARCH_STEPS; i++) maxC = Math.max(maxC, sh.curve(c.v + i / (float) ARCH_STEPS));
+			int top = Math.max(low, (int) Math.ceil(maxC - 1e-4f));
+			if (c.layer == low && maxC > 0) emitArchChunk(e, c, top);
+			if (c.layer < top) return;
+		}
+		emitBox(e, c, cullTest);
+	}
+
+	private void emitBox(QuadEmitter e, Ctx c, Predicate<Direction> cullTest) {
+		Around a = c.a;
+		int sub = c.sub;
 		float y0 = sub * SUB;
 		float y1 = (sub + 1) * SUB;
-		int dark = scale(rgb, SEAM_DARK);
 		for (Direction dir : Direction.values()) {
 			int nx = dir.getStepX();
 			int ny = dir.getStepY();
 			int nz = dir.getStepZ();
 			// 向こう側の段が埋まっていれば描かない
 			if (a.id(nx, sub + ny, nz) != 0) continue;
+			// 部品の形の中の空き（斜面の下・アーチの空洞）に向く面は、斜面や弧が覆うので描かない
+			if (c.sh != null) {
+				int nu = c.u + c.ldu(nx, nz), nv = c.v + c.ldv(nx, nz), nl = c.layer + ny;
+				if (c.sh.inside(nu, nv, nl) && !c.sh.occ[nu][nv][nl]) continue;
+			}
 			boolean onBoundary = dir.getAxis() != Direction.Axis.Y || (dir == Direction.UP ? sub == 2 : sub == 0);
 			if (onBoundary && cullTest.test(dir)) continue;
-			// 面の 2 つの接線方向（u, v）とその 4 辺の隣が別の部品かどうか
 			Direction u;
 			Direction v;
 			switch (dir.getAxis()) {
@@ -142,15 +255,72 @@ public final class CellModel implements BlockStateModel, FabricBlockStateModel {
 				case Z -> { u = Direction.EAST; v = Direction.UP; }
 				default -> { u = Direction.EAST; v = Direction.SOUTH; }
 			}
-			boolean uNeg = other(a, sub, id, u.getOpposite());
-			boolean uPos = other(a, sub, id, u);
-			boolean vNeg = other(a, sub, id, v.getOpposite());
-			boolean vPos = other(a, sub, id, v);
-			emitFace(e, dir, y0, y1, rgb, dark, uNeg, uPos, vNeg, vPos, onBoundary ? dir : null);
+			boolean uNeg = other(a, sub, c.id, u.getOpposite());
+			boolean uPos = other(a, sub, c.id, u);
+			boolean vNeg = other(a, sub, c.id, v.getOpposite());
+			boolean vPos = other(a, sub, c.id, v);
+			emitFace(e, dir, y0, y1, c.rgb, c.dark, uNeg, uPos, vNeg, vPos, onBoundary ? dir : null);
 		}
-		// ポッチ: 上の段が空いていて、上がふさがっていなければ
-		if (a.id(0, sub + 1, 0) == 0 && studRoom(a, sub)) {
-			emitStud(e, y1, rgb);
+		// ポッチ: 部品の一番上の段のポッチのマスだけ。上の段が空いていて、上がふさがっていなければ
+		boolean studCell = c.sh == null || (c.layer == c.sh.h - 1 && c.sh.stud[c.u][c.v]);
+		if (studCell && a.id(0, sub + 1, 0) == 0 && studRoom(a, sub)) {
+			emitStud(e, y1, c.rgb);
+		}
+	}
+
+	/**
+	 * スロープ（v=0 の列の中段）: 斜めの面 (V=0, Y=1) → (V=1, Y=3) と、両わきの三角。
+	 * 逆スロープ: 下の斜面 (V=0, Y=2) → (V=1, Y=0) と、両わきの三角。
+	 */
+	private void emitSlope(QuadEmitter e, Ctx c, boolean inv) {
+		float u0 = c.u, u1 = c.u + 1;
+		boolean nNeg = c.idLocal(-1, 0, 0) != 0;
+		boolean nPos = c.idLocal(1, 0, 0) != 0;
+		boolean sNeg = nNeg && c.idLocal(-1, 0, 0) != c.id;
+		boolean sPos = nPos && c.idLocal(1, 0, 0) != c.id;
+		float yLow = inv ? 2 : 1, yHigh = inv ? 0 : 3;
+		// 斜めの面を u 方向に継ぎ目の帯へ分ける
+		float[] us = cuts(u0, u1, sNeg, sPos);
+		float[] n = inv ? new float[] {0, -2, -1} : new float[] {0, -2, 1};
+		for (int i = 0; i + 1 < us.length; i++) {
+			boolean dk = (sNeg && i == 0) || (sPos && i == us.length - 2);
+			float[][] p = {c.pt(us[i], 0, yLow), c.pt(us[i + 1], 0, yLow), c.pt(us[i + 1], 1, yHigh), c.pt(us[i], 1, yHigh)};
+			quad(e, fixWinding(p, c.nrm(n[0], n[1], n[2])), dk ? c.dark : c.rgb, null, null);
+		}
+		// 両わきの三角（隣が埋まっていれば隠れるので省く）
+		float yFlat = inv ? 2 : 1;
+		for (int side = 0; side < 2; side++) {
+			if (side == 0 ? nNeg : nPos) continue;
+			float uu = side == 0 ? u0 : u1;
+			float[][] p = {c.pt(uu, 0, yLow), c.pt(uu, 1, yFlat), c.pt(uu, 1, yHigh), c.pt(uu, 1, yHigh)};
+			float[] nn = c.nrm(side == 0 ? -1 : 1, 0, 0);
+			quad(e, fixWinding(p, nn), c.rgb, null, null);
+		}
+	}
+
+	private static final int ARCH_STEPS = 8;
+
+	/** アーチの列の下側: 弧の面と、弧から top（プレート単位）までの両わきの面。 */
+	private void emitArchChunk(QuadEmitter e, Ctx c, int top) {
+		PieceShape sh = c.sh;
+		boolean nNeg = c.idLocal(-1, 0, 0) != 0;
+		boolean nPos = c.idLocal(1, 0, 0) != 0;
+		float u0 = c.u, u1 = c.u + 1;
+		for (int i = 0; i < ARCH_STEPS; i++) {
+			float va = c.v + i / (float) ARCH_STEPS;
+			float vb = c.v + (i + 1) / (float) ARCH_STEPS;
+			float ya = Math.min(sh.curve(va), top);
+			float yb = Math.min(sh.curve(vb), top);
+			if (ya >= top - 1e-4f && yb >= top - 1e-4f) continue;
+			// 弧の面（空洞の方を向く）
+			float[][] p = {c.pt(u0, va, ya), c.pt(u1, va, ya), c.pt(u1, vb, yb), c.pt(u0, vb, yb)};
+			quad(e, fixWinding(p, c.nrm(0, (yb - ya) * SUB, -(vb - va))), c.rgb, null, null);
+			for (int side = 0; side < 2; side++) {
+				if (side == 0 ? nNeg : nPos) continue;
+				float uu = side == 0 ? u0 : u1;
+				float[][] q = {c.pt(uu, va, ya), c.pt(uu, vb, yb), c.pt(uu, vb, top), c.pt(uu, va, top)};
+				quad(e, fixWinding(q, c.nrm(side == 0 ? -1 : 1, 0, 0)), c.rgb, null, null);
+			}
 		}
 	}
 
@@ -275,6 +445,10 @@ public final class CellModel implements BlockStateModel, FabricBlockStateModel {
 	}
 
 	/** 法線 (nx,ny,nz) の外から見て反時計回りになるよう並びを直す。 */
+	private static float[][] fixWinding(float[][] p, float[] n) {
+		return fixWinding(p, n[0], n[1], n[2]);
+	}
+
 	private static float[][] fixWinding(float[][] p, float nx, float ny, float nz) {
 		float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
 		float bx = p[2][0] - p[1][0], by = p[2][1] - p[1][1], bz = p[2][2] - p[1][2];

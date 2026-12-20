@@ -56,19 +56,22 @@ public final class CellInit {
 	public static boolean same(CellRenderData a, CellRenderData b) {
 		if (a == b) return true;
 		if (a == null || b == null) return false;
-		return java.util.Arrays.equals(a.ids(), b.ids()) && java.util.Arrays.equals(a.colors(), b.colors());
+		return java.util.Arrays.equals(a.ids(), b.ids()) && java.util.Arrays.equals(a.colors(), b.colors())
+			&& java.util.Arrays.equals(a.meta(), b.meta());
 	}
 
-	/** 外から渡されたデータを複製し、空の段の色を -1 にそろえる。 */
+	/** 外から渡されたデータを複製し、空の段の色を -1・meta を 0 にそろえる。 */
 	public static CellRenderData normalize(CellRenderData d) {
 		if (allEmpty(d)) return CellRenderData.EMPTY;
 		long[] ids = new long[3];
 		byte[] colors = new byte[3];
+		int[] meta = new int[3];
 		for (int i = 0; i < 3; i++) {
 			ids[i] = d.ids()[i];
 			colors[i] = ids[i] == 0 ? -1 : d.colors()[i];
+			meta[i] = ids[i] == 0 || d.meta() == null || d.meta().length <= i ? 0 : d.meta()[i];
 		}
-		return new CellRenderData(ids, colors);
+		return new CellRenderData(ids, colors, meta);
 	}
 
 	static final class CellsImpl implements LegoApi.Cells {

@@ -73,6 +73,14 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			// 4) 基礎板の上
 			BlockPos d = base.offset(120, 0, 0);
 			shot(ctx, sp, d.offset(14, 7, -6), d.offset(6, 0, 6), "cell_4_baseplate");
+			// 7) スロープ・逆スロープ・アーチ
+			BlockPos g = base.offset(240, 0, 0);
+			shot(ctx, sp, g.offset(11, 7, -9), g.offset(11, 1, 3), "cell_7_shapes");
+			shot(ctx, sp, g.offset(3, 5, -6), g.offset(3, 1, 3), "cell_7b_roof_n");
+			shot(ctx, sp, g.offset(9, 5, 11), g.offset(3, 1, 3), "cell_7c_roof_se");
+			shot(ctx, sp, g.offset(13, 0, -3), g.offset(10, 1, 3), "cell_7d_inv_under");
+			shot(ctx, sp, g.offset(22, 1, 3), g.offset(16, 1, 3), "cell_7e_arch_side");
+			shot(ctx, sp, g.offset(20, 2, -6), g.offset(20, 1, 0), "cell_7f_arch_front");
 			// 6) 2000 マス（fps）
 			BlockPos f = base.offset(200, 0, 0);
 			tp(sp, f.offset(10, 12, -40), f.offset(10, 30, -80));
@@ -130,31 +138,56 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 		buildColors(lvl, base.offset(80, 0, 0));
 		buildBaseplate(lvl, base.offset(120, 0, 0));
 		buildPerf(lvl, base.offset(200, 0, 0));
+		buildShapes(lvl, base.offset(240, 0, 0));
 	}
 
-	/** 部品を 1 個マスに書く（world が無いので自前）。o からの相対、y3 はプレート単位。 */
+	/** 部品を 1 個マスに書く（world が無いので自前）。o からの相対、y3 はプレート単位。占めるマスと meta も契約どおりに。 */
 	private static void piece(ServerLevel lvl, BlockPos o, String type, LegoColor color, int x, int y3, int z, int rot) {
 		PieceType t = PieceType.byId(type);
+		int ti = PieceType.all().indexOf(t);
 		long id = nextId++;
-		int sx = rot == 0 ? t.w() : t.d();
-		int sz = rot == 0 ? t.d() : t.w();
-		for (int dx = 0; dx < sx; dx++) {
-			for (int dz = 0; dz < sz; dz++) {
-				for (int dy = 0; dy < t.h(); dy++) {
-					int yy = y3 + dy;
-					BlockPos bp = o.offset(x + dx, Math.floorDiv(yy, 3), z + dz);
-					int sub = Math.floorMod(yy, 3);
-					CellRenderData cur = LegoApi.CELLS.read(lvl, bp);
-					long[] ids = cur.ids().clone();
-					byte[] cols = cur.colors().clone();
-					ids[sub] = id;
-					cols[sub] = (byte) color.ordinal();
-					if (!LegoApi.CELLS.write(lvl, bp, new CellRenderData(ids, cols))) {
-						System.out.println("[cell-test] write 失敗 " + bp);
-					}
-				}
+		int[] occ = t.occupiedCells();
+		for (int i = 0; i < occ.length; i += 3) {
+			int u = occ[i], v = occ[i + 1], s = occ[i + 2];
+			int yy = y3 + s;
+			BlockPos bp = o.offset(x + t.rx(rot, u, v), Math.floorDiv(yy, 3), z + t.rz(rot, u, v));
+			int sub = Math.floorMod(yy, 3);
+			CellRenderData cur = LegoApi.CELLS.read(lvl, bp);
+			long[] ids = cur.ids().clone();
+			byte[] cols = cur.colors().clone();
+			int[] meta = cur.meta().clone();
+			ids[sub] = id;
+			cols[sub] = (byte) color.ordinal();
+			meta[sub] = CellRenderData.meta(ti, rot, u, v, s);
+			if (!LegoApi.CELLS.write(lvl, bp, new CellRenderData(ids, cols, meta))) {
+				System.out.println("[cell-test] write 失敗 " + bp);
 			}
 		}
+	}
+
+	/** スロープの屋根（4 向き）・逆スロープ・アーチ 2 種。 */
+	private static void buildShapes(ServerLevel lvl, BlockPos o) {
+		// 四角錐ふうの屋根: 土台の上に 4 向きのスロープを風車の形に並べ、まん中に 2x2
+		for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) piece(lvl, o, "plate_1x1", LegoColor.TAN, i, 0, j, 0);
+		piece(lvl, o, "slope_4x2", LegoColor.RED, 0, 1, 0, 0);        // 北（-Z へ下る）
+		piece(lvl, o, "slope_4x2", LegoColor.DARK_RED, 4, 1, 0, 1);   // 東（+X へ下る）
+		piece(lvl, o, "slope_4x2", LegoColor.RED, 2, 1, 4, 2);        // 南（+Z へ下る）
+		piece(lvl, o, "slope_4x2", LegoColor.DARK_RED, 0, 1, 2, 3);   // 西（-X へ下る）
+		piece(lvl, o, "brick_2x2", LegoColor.DARK_GRAY, 2, 1, 2, 0);
+		piece(lvl, o, "slope_2x2", LegoColor.BLUE, 2, 4, 2, 0);
+		piece(lvl, o, "slope_1x2", LegoColor.YELLOW, 7, 0, 0, 0);
+		// 逆スロープ（柱の上から張り出し、下が斜め）
+		piece(lvl, o, "brick_2x2", LegoColor.LIGHT_GRAY, 9, 0, 2, 0);
+		piece(lvl, o, "slope_inv_2x2", LegoColor.ORANGE, 9, 3, 1, 0);
+		piece(lvl, o, "slope_inv_2x2", LegoColor.GREEN, 9, 3, 3, 2);
+		piece(lvl, o, "slope_inv_1x2", LegoColor.YELLOW, 11, 3, 2, 3);
+		piece(lvl, o, "brick_1x4", LegoColor.LIGHT_GRAY, 9, 0, 7, 1);
+		piece(lvl, o, "slope_inv_4x2", LegoColor.LIGHT_BLUE, 9, 3, 6, 0);
+		// アーチ
+		piece(lvl, o, "arch_1x4", LegoColor.WHITE, 14, 0, 0, 0);
+		piece(lvl, o, "arch_1x4", LegoColor.SAND_GREEN, 14, 3, 0, 0);
+		piece(lvl, o, "arch_1x6x2", LegoColor.BLUE, 16, 0, 0, 0);
+		piece(lvl, o, "arch_1x6x2", LegoColor.GOLD, 18, 0, 0, 1);
 	}
 
 	private static void buildWall(ServerLevel lvl, BlockPos o) {
@@ -255,12 +288,12 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 		for (int x = -3; x <= 3; x++) {
 			for (int z = 3; z <= 7; z++) lvl.setBlock(e.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), Block.UPDATE_ALL);
 		}
-		String[] hot = {"brick_2x4", "brick_1x1", "brick_1x8", "brick_2x6", "plate_2x4", "plate_1x2", "plate_2x2", "plate_1x8", "brick_2x2"};
+		String[] hot = {"brick_2x4", "slope_2x2", "slope_inv_2x2", "arch_1x4", "arch_1x6x2", "plate_2x4", "slope_4x2", "brick_1x1", "plate_2x2"};
 		LegoColor[] hc = {LegoColor.RED, LegoColor.YELLOW, LegoColor.BLUE, LegoColor.GREEN, LegoColor.WHITE, LegoColor.GOLD, LegoColor.BLACK,
 			LegoColor.ORANGE, LegoColor.TAN};
 		for (int i = 0; i < 9; i++) p.getInventory().setItem(i, named(hot[i], hc[i]));
 		java.util.List<PieceType> all = PieceType.all();
-		for (int i = 0; i < all.size(); i++) {
+		for (int i = 0; i < Math.min(27, all.size()); i++) {
 			p.getInventory().setItem(9 + i, named(all.get(i).id(), LegoColor.values()[i % 18]));
 		}
 		p.getInventory().setSelectedSlot(0);
@@ -279,8 +312,7 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 	private static ItemStack named(String id, LegoColor c) {
 		ItemStack st = model(id, c.rgb());
 		PieceType t = PieceType.byId(id);
-		String size = t.w() + "x" + t.d();
-		st.set(DataComponents.CUSTOM_NAME, Component.literal(size + (t.isPlate() ? "プレート" : "ブロック") + "（" + NAMES_JA[c.ordinal()] + "）"));
+		st.set(DataComponents.CUSTOM_NAME, Component.literal(id + "（" + NAMES_JA[c.ordinal()] + "）"));
 		return st;
 	}
 }
