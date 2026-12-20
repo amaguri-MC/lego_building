@@ -92,7 +92,7 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("weather clear");
 			String overview = String.format("tp @a %d.5 %d %d.5 facing %d %d %d", ox + 5, oy + 4, oz + 16, ox + 4, oy + 3, oz + 3);
 			sp.getServer().runCommand(overview);
-			ctx.runOnClient(mc -> mc.options.hideGui = true);
+			ctx.getInput().pressKey(opt -> opt.keyToggleGui); // F1: 手と HUD を隠す
 			ctx.waitTicks(10);
 			sp.getConnection().waitForChunksRender(6000);
 			ctx.takeScreenshot("world_1_built");
