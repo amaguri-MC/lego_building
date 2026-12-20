@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 部品の種類。id は "brick_AxB" / "plate_AxB" / "slope_Nx2" / "slope_inv_Nx2" / "arch_1x4" / "arch_1x6x2"。
+ * 部品の種類。id は "brick_AxB" / "plate_AxB" / "slope_Nx2" / "slope_inv_Nx2" / "arch_1x4" / "arch_1x6x2"、
+ * 機能ブロックは "fn_chest" / "fn_crafting_table" / "fn_furnace" / "fn_bed"（functional()）。
  * A=X方向(rot=0)、B=Z方向。
  *
  * <p>各種類は部品の中の座標 (u,v,段s) で次の 3 つを持つ（u: 0..A-1, v: 0..B-1, s: 0..h-1 で 0 が一番下）。
@@ -42,6 +43,7 @@ public final class PieceType {
         {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 6}, {1, 8}, {2, 2}, {2, 3}, {2, 4}, {2, 6}
     };
     private static final List<PieceType> ALL;
+    private static final List<PieceType> FUNCTIONAL;
     private static final Map<String, PieceType> BY_ID = new HashMap<>();
 
     static {
@@ -55,10 +57,13 @@ public final class PieceType {
         list.add(arch16x2());
         ALL = Collections.unmodifiableList(list);
         for (PieceType t : list) BY_ID.put(t.id, t);
+        FUNCTIONAL = List.of(fnBox("fn_chest"), fnBox("fn_crafting_table"), fnBox("fn_furnace"), fnBed());
+        for (PieceType t : FUNCTIONAL) BY_ID.put(t.id, t);
     }
 
     private final String id;
     private final boolean plate;
+    private final boolean functional;
     private final int a, b, h;
     private final int[] occ;     // u,v,s の並び
     private final int[] bottom;  // u,v の並び（s=0）
@@ -68,8 +73,14 @@ public final class PieceType {
 
     private PieceType(String id, boolean plate, int a, int b, int h,
                       boolean[][][] occGrid, boolean[][] bottomGrid, boolean[][] studGrid) {
+        this(id, plate, false, a, b, h, occGrid, bottomGrid, studGrid);
+    }
+
+    private PieceType(String id, boolean plate, boolean functional, int a, int b, int h,
+                      boolean[][][] occGrid, boolean[][] bottomGrid, boolean[][] studGrid) {
         this.id = id;
         this.plate = plate;
+        this.functional = functional;
         this.a = a;
         this.b = b;
         this.h = h;
@@ -159,6 +170,19 @@ public final class PieceType {
         return new PieceType("arch_1x6x2", false, 1, 6, 6, occ, bottom, stud);
     }
 
+    /** 機能ブロック（チェスト・作業台・かまど）: 1x1、h=3、上面は全面ポッチ、底は全面で接続。 */
+    private static PieceType fnBox(String id) {
+        boolean[][][] occ = {{{true, true, true}}};
+        return new PieceType(id, false, true, 1, 1, 3, occ, new boolean[][] {{true}}, new boolean[][] {{true}});
+    }
+
+    /** 機能ブロック（ベッド）: 1x2、h=3、上面のポッチなし、底は全面で接続。 */
+    private static PieceType fnBed() {
+        boolean[][][] occ = new boolean[1][2][3];
+        for (boolean[] col : occ[0]) Arrays.fill(col, true);
+        return new PieceType("fn_bed", false, true, 1, 2, 3, occ, new boolean[][] {{true, true}}, new boolean[1][2]);
+    }
+
     /** id から種類を引く。無ければ null。 */
     public static PieceType byId(String id) {
         return BY_ID.get(id);
@@ -167,6 +191,14 @@ public final class PieceType {
     /** 全 28 種。既存 20 種（ブロック10→プレート10）のあとにスロープ・逆スロープ・アーチ。並びは変えない。 */
     public static List<PieceType> all() {
         return ALL;
+    }
+
+    /**
+     * 機能ブロック（本物のブロックとして置かれ、物理ではレゴ部品として扱う）の 4 種:
+     * fn_chest, fn_crafting_table, fn_furnace（1x1）, fn_bed（1x2）。all() には入らない（byId では引ける）。
+     */
+    public static List<PieceType> functional() {
+        return FUNCTIONAL;
     }
 
     /** テスト用: 登録外の大きさの種類を作る（byId では引けない）。 */
@@ -182,6 +214,8 @@ public final class PieceType {
     /** 高さ（プレート単位）。 */
     public int h() { return h; }
     public boolean isPlate() { return plate; }
+    /** 機能ブロック（lego_cell ではなく本物のブロックで描く）か。 */
+    public boolean isFunctional() { return functional; }
     /** 重さ = 占めるマスの数。 */
     public int weight() { return occ.length / 3; }
 

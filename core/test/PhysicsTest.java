@@ -65,6 +65,7 @@ public final class PhysicsTest {
         testRest();
         testHanging();
         testStructure();
+        testFunctional();
         testRotation();
         testSlope();
         testArch();
@@ -214,6 +215,45 @@ public final class PhysicsTest {
             && PieceType.all().get(23).id().equals("slope_inv_1x2") && PieceType.all().get(26).id().equals("arch_1x4")
             && PieceType.all().get(27).id().equals("arch_1x6x2"));
         check("消せる", s.remove(p) && s.size() == 1 && s.occupied(0, 0, 0) == null);
+    }
+
+    /** 機能ブロック（fn_*）の形と崩れる判定。 */
+    static void testFunctional() {
+        List<PieceType> fn = PieceType.functional();
+        check("機能ブロックは 4 種で all() に入らない", fn.size() == 4 && PieceType.all().size() == 28
+            && fn.stream().allMatch(PieceType::isFunctional) && PieceType.all().stream().noneMatch(PieceType::isFunctional));
+        PieceType chest = PieceType.byId("fn_chest"), bed = PieceType.byId("fn_bed");
+        check("byId で引ける", chest != null && PieceType.byId("fn_crafting_table") != null
+            && PieceType.byId("fn_furnace") != null && bed != null);
+        check("チェスト: 1x1 h=3 重さ 3、底・ポッチ 1 マス", chest.w() == 1 && chest.d() == 1 && chest.h() == 3
+            && chest.weight() == 3 && chest.bottomCells().length == 2 && chest.studCells().length == 2);
+        check("ベッド: 1x2 h=3 重さ 6、底 2 マス、ポッチ無し", bed.w() == 1 && bed.d() == 2 && bed.h() == 3
+            && bed.weight() == 6 && bed.bottomCells().length == 4 && bed.studCells().length == 0);
+
+        // 2x4 ブロックの上のチェストは残る。その上のブロックもチェストのポッチでつながる
+        Fx f = new Fx(CLUTCH_FLOOR);
+        Piece floor = f.mk("brick_2x4", 0, 0, 0);
+        f.put(floor);
+        check("床のブロックの上のチェストは残る", f.put(f.mk(chest, 0, 3, 0, 0)).isEmpty());
+        check("チェストの上のプレートも残る", f.put("plate_1x1", 0, 6, 0).isEmpty());
+        // 浮かせたかまどは落ちる
+        check("浮いたかまどは落ちる", f.put(f.mk(PieceType.byId("fn_furnace"), 6, 6, 6, 0)).size() == 1);
+        // 床を消すとチェストとその上のプレートが落ちる
+        f.s.remove(floor);
+        List<Piece> fell = flat(Physics.settle(f.s, f.g, List.of(floor)));
+        check("床を消すと上のチェストも落ちる", fell.size() == 2 && f.s.size() == 0);
+
+        // プレートの途中（上面が y3=4）の上のブロック位置 y3=6 はすき間 → 接続しない
+        Fx g = new Fx(CLUTCH_FLOOR);
+        g.put("plate_2x2", 0, 0, 0);
+        g.put("brick_2x2", 0, 1, 0);
+        check("プレートでずれた上のチェストはつながらず落ちる", g.put(g.mk(chest, 0, 6, 0, 0)).size() == 1);
+
+        // ベッドの上にはポッチが無いのでつながらない
+        Fx h = new Fx(CLUTCH_FLOOR);
+        h.put(h.mk(bed, 0, 0, 0, 1));
+        check("ベッドは基礎板の上に残る", h.s.size() == 1);
+        check("ベッドの上のブロックはつながらず落ちる", h.put("brick_1x1", 0, 3, 0).size() == 1);
     }
 
     static void testBlueprint() throws Exception {

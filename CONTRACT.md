@@ -20,6 +20,10 @@ Java パッケージ: `amaguri.lego`。MC に依存しない中核は `amaguri.l
   - `slope_inv_Nx2`（N=1,2,4）: 逆スロープ。下側が斜め（v=0 の列の下が欠ける）。底の接続は v=1 の列だけ。上面は全面ポッチ。
   - `arch_1x4`: A=1, B=4, h=3。底の接続は v=0 と v=3 だけ（中の 2 マスは下 2 段が空洞、上 1 段だけ）。上面は全面ポッチ。
   - `arch_1x6x2`: A=1, B=6, h=6。底の接続は v=0 と v=5 だけ。中は弧を描く空洞（どの段が空洞かは PieceType が持つ）。上面は全面ポッチ。
+- **機能ブロック（4種、2026-12-20 追加）**: `fn_chest`・`fn_crafting_table`・`fn_furnace`（1x1、h=3、底は全面で接続、上面は全面ポッチ）、`fn_bed`（1x2、h=3、底は全面で接続、上面のポッチなし）。
+  `PieceType.functional()` で並ぶ（`all()` の 28 種には入らない。`byId` では引ける）。`isFunctional()` が真。
+  本物のブロック（`legobuild:lego_chest` 等）として置かれ、物理ではレゴ部品として構造に入る（描画は lego_cell ではなくそのブロック）。
+  位置はブロック単位（y3 は 3 の倍数）。下がプレートの途中ならすき間になり接続しない。
 - 各 PieceType は「占めるマス（重なり判定・当たり判定。空洞は占めない）」「底の接続マス」「上面のポッチのマス」を (u,v,段) で持つ。物理の接続 = 下の部品の上面ポッチのマス ∩ 上の部品の底の接続マス（世界座標で重なり、高さが合うもの）。
 - 重さ `w` = 占めるマスの数（プレート単位）。ブロック・プレートは今までどおり A*B*h。
 
@@ -80,6 +84,14 @@ mixin が要るときは `<担当>/src/.../resources/legobuild_<担当>.mixins.j
 | world | world/ | 部品アイテム 20 種（`legobuild:<type.id()>`）・基礎板ブロック `legobuild:baseplate`・クリエタブ、`LegoApi.PIECES/WORLD`、置く/壊す/物理（core.Physics）/崩れる演出、自由に置くときの置き場所の予告表示（client） |
 | guide | guide/ | 設計図の読み込み・`/lego` コマンド・建設地（整地＋基礎板を自動で敷く）・ガイドの半透明表示・HUD・吸着（`LegoApi.GUIDE`）・進み具合 |
 | press | press/ | レゴ加工機 `legobuild:lego_press`（ブロック→色の近いレゴ部品） |
+| fn | fn/ | レゴ版の機能ブロック `legobuild:lego_chest` / `lego_crafting_table` / `lego_furnace` / `lego_bed` / `lego_door` / `lego_torch`（＋`lego_wall_torch`）、`LegoApi.FUNCTIONAL` |
+
+機能ブロック（fn と world の約束）:
+- チェスト・作業台・かまど・ベッドは置かれたら fn が `WORLD.addFunctional` で部品（fn_*）として登録する（サバイバルで置いたら paid）。ブロックが消えたら world が部品を消して物理を回す。
+- 崩れたら world が `FUNCTIONAL.onCollapsed`（fn がブロックを消して中身をその場に散らす）を呼び、paid の分だけ `FUNCTIONAL.item` をアイテムとして出す。
+- world は機能ブロックを地面（GroundQuery）に数えない・lego_cell に書かない・ガイドに知らせない（`piecesIn` にも含めない）。
+- ドア・たいまつは構造に入れない（バニラどおり、支えが無くなると取れる）。
+- レゴ加工機は本物（チェスト・作業台・かまど・各ベッド・各ドア・たいまつ）を `FUNCTIONAL.legoVersion` で 1:1 にレゴ版へ変える（単位の計算は通さない）。
 
 共通の決まり:
 - 画面の文字は日本語。en_us にも同じ日本語を入れる。

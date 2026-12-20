@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "legobuild:block/lego_chest"
+  },
+  "facing=east": {
+   "model": "legobuild:block/lego_chest",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "legobuild:block/lego_chest",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "legobuild:block/lego_chest",
+   "y": 270
+  }
+ }
+}

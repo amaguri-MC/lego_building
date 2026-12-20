@@ -9,6 +9,7 @@ plugins {
 //   cell/   … レゴのマスのブロック・描画・モデル
 //   guide/  … 設計図・ガイド表示・整地・コマンド
 //   press/  … レゴ加工機
+//   fn/     … レゴ版の機能ブロック（チェスト・作業台・かまど・ベッド・ドア・たいまつ）
 //   lang_parts/<担当>/*.json … 言語ファイルの断片（ビルド時にまとめる）
 base { archivesName = "3c_lego_building" }
 
@@ -26,8 +27,8 @@ def langOut = layout.buildDirectory.dir("generated/lang")
 
 sourceSets {
 	main {
-		java.srcDirs 'core/src/main/java', 'cell/src/main/java', 'world/src/main/java', 'guide/src/main/java', 'press/src/main/java'
-		resources.srcDirs 'cell/src/main/resources', 'world/src/main/resources', 'guide/src/main/resources', 'press/src/main/resources', langOut
+		java.srcDirs 'core/src/main/java', 'cell/src/main/java', 'world/src/main/java', 'guide/src/main/java', 'press/src/main/java', 'fn/src/main/java'
+		resources.srcDirs 'cell/src/main/resources', 'world/src/main/resources', 'guide/src/main/resources', 'press/src/main/resources', 'fn/src/main/resources', langOut
 	}
 	client {
 		java.srcDirs 'world/src/client/java', 'cell/src/client/java', 'guide/src/client/java', 'press/src/client/java'

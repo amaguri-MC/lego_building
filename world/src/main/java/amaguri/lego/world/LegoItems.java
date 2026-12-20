@@ -66,6 +66,8 @@ public final class LegoItems implements LegoApi.Pieces {
 			ITEMS.put(t, item);
 			TYPE_INDEX.put(t, i++);
 		}
+		// 機能ブロック（アイテムは fn が持つ）: 保存・崩れの塊の番号だけ 28 番から続ける
+		for (PieceType t : PieceType.functional()) TYPE_INDEX.put(t, i++);
 
 		ResourceKey<CreativeModeTab> tk = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("lego"));
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tk, FabricCreativeModeTab.builder()
@@ -84,7 +86,10 @@ public final class LegoItems implements LegoApi.Pieces {
 	}
 
 	public static PieceType typeByIndex(int i) {
-		return i >= 0 && i < PieceType.all().size() ? PieceType.all().get(i) : null;
+		int n = PieceType.all().size();
+		if (i >= 0 && i < n) return PieceType.all().get(i);
+		int f = i - n;
+		return f >= 0 && f < PieceType.functional().size() ? PieceType.functional().get(f) : null;
 	}
 
 	// ---- LegoApi.Pieces ----

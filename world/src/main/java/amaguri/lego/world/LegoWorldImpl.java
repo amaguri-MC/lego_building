@@ -115,7 +115,7 @@ public final class LegoWorldImpl implements LegoApi.World {
 	/** 契約 §7 の地面: baseplate → CLUTCH、lego_cell 以外で上面が固い → REST、それ以外 NONE。 */
 	public static GroundQuery.Ground groundOf(BlockGetter level, BlockPos pos, BlockState s) {
 		if (isBaseplate(s)) return GroundQuery.Ground.CLUTCH;
-		if (s.isAir() || isLegoCell(s)) return GroundQuery.Ground.NONE;
+		if (s.isAir() || isLegoCell(s) || isFunctionalBlock(s)) return GroundQuery.Ground.NONE;
 		return s.isFaceSturdy(level, pos, Direction.UP) ? GroundQuery.Ground.REST : GroundQuery.Ground.NONE;
 	}
 
@@ -128,6 +128,23 @@ public final class LegoWorldImpl implements LegoApi.World {
 			if (!level.isLoaded(m)) return GroundQuery.Ground.REST;
 			return groundOf(level, m, level.getBlockState(m));
 		};
+	}
+
+	/** レゴ版の機能ブロック（構造に部品として入るもの）か。地面には数えない（部品どうしのポッチでつながる）。 */
+	public static boolean isFunctionalBlock(BlockState s) {
+		LegoApi.Functional fn = LegoApi.FUNCTIONAL;
+		return fn != null && fn.isFunctional(s);
+	}
+
+	/** 部品がアイテムに戻るときの品物（機能ブロックは Functional.item）。 */
+	static ItemStack dropStack(Piece p, int count) {
+		if (p.type().isFunctional()) {
+			LegoApi.Functional fn = LegoApi.FUNCTIONAL;
+			ItemStack s = fn == null ? ItemStack.EMPTY : fn.item(p);
+			if (!s.isEmpty()) s.setCount(count);
+			return s;
+		}
+		return LegoItems.INSTANCE.stack(p.type(), p.color(), count);
 	}
 
 	public static FreePlace.Occupancy occupancy(ServerLevel level) {
@@ -180,7 +197,7 @@ public final class LegoWorldImpl implements LegoApi.World {
 				for (int sub = 0; sub < 3; sub++) {
 					int y3 = pos.getY() * 3 + sub;
 					Piece p = d.structure.occupied(pos.getX(), y3, pos.getZ());
-					if (p != null) {
+					if (p != null && !p.type().isFunctional()) {
 						ids[sub] = p.id();
 						colors[sub] = (byte) p.color().ordinal();
 						int dx = pos.getX() - p.x(), dz = pos.getZ() - p.z();
@@ -242,7 +259,7 @@ public final class LegoWorldImpl implements LegoApi.World {
 		if (q == null) return null;
 		d.structure.remove(q);
 		boolean wasPaid = d.paid.remove(q.id());
-		writeCells(level, d, blocksOf(q));
+		if (!q.type().isFunctional()) writeCells(level, d, blocksOf(q));
 		d.pendingTouched.add(q);
 		d.setDirty();
 		notifyGuide(level, List.of(), List.of(q));
@@ -254,8 +271,8 @@ public final class LegoWorldImpl implements LegoApi.World {
 		Boolean wasPaid = removeInternal(level, piece);
 		if (wasPaid == null) return false;
 		double cx = piece.x() + piece.sx() / 2.0, cy = piece.y3() / 3.0 + piece.h() / 6.0, cz = piece.z() + piece.sz() / 2.0;
-		if (wasPaid && (player == null || !player.hasInfiniteMaterials())) {
-			ItemEntity e = new ItemEntity(level, cx, cy, cz, LegoItems.INSTANCE.stack(piece.type(), piece.color(), 1));
+		if (wasPaid && (player == null || !player.hasInfiniteMaterials()) && !dropStack(piece, 1).isEmpty()) {
+			ItemEntity e = new ItemEntity(level, cx, cy, cz, dropStack(piece, 1));
 			e.setDefaultPickUpDelay();
 			level.addFreshEntity(e);
 		}
@@ -299,11 +316,24 @@ public final class LegoWorldImpl implements LegoApi.World {
 	}
 
 	private static void notifyGuide(ServerLevel level, List<Piece> added, List<Piece> removed) {
+		// 機能ブロックは設計図の部品ではないのでガイドには知らせない
+		added = withoutFunctional(added);
+		removed = withoutFunctional(removed);
+		if (added.isEmpty() && removed.isEmpty()) return;
 		try {
 			LegoApi.GUIDE.onChanged(level, added, removed);
 		} catch (RuntimeException e) {
 			LOG.error("GUIDE.onChanged で失敗", e);
 		}
+	}
+
+	private static List<Piece> withoutFunctional(List<Piece> ps) {
+		boolean any = false;
+		for (Piece p : ps) any |= p.type().isFunctional();
+		if (!any) return ps;
+		List<Piece> out = new ArrayList<>(ps.size());
+		for (Piece p : ps) if (!p.type().isFunctional()) out.add(p);
+		return out;
 	}
 
 	// ---- ブロックが変わった（mixin から） ----
@@ -312,6 +342,12 @@ public final class LegoWorldImpl implements LegoApi.World {
 		if (oldState == newState) return;
 		LegoWorldData d = CACHE.get(level);
 		if (d == null || d.structure.size() == 0) return;
+		// 機能ブロックが消えた（手で壊した・爆発など）→ 部品も消して物理
+		if (oldState.getBlock() != newState.getBlock() && isFunctionalBlock(oldState)) {
+			Piece p = d.structure.occupied(pos.getX(), pos.getY() * 3, pos.getZ());
+			if (p != null && p.type().isFunctional()) INSTANCE.removeInternal(level, p);
+			return;
+		}
 		if (!writing && isLegoCell(oldState) && !isLegoCell(newState)) {
 			d.lostCells.add(pos.immutable());
 			return;
@@ -364,13 +400,26 @@ public final class LegoWorldImpl implements LegoApi.World {
 		for (List<Piece> g : fell) all.addAll(g);
 		Set<BlockPos> blocks = new LinkedHashSet<>();
 		List<Piece> paidPieces = new ArrayList<>();
+		List<Piece> fnPieces = new ArrayList<>();
 		for (Piece p : all) {
 			if (d.paid.remove(p.id())) paidPieces.add(p);
-			blocks.addAll(blocksOf(p));
+			if (p.type().isFunctional()) fnPieces.add(p);
+			else blocks.addAll(blocksOf(p));
 		}
 		writeCells(level, d, blocks);
 		d.setDirty();
 		collapse(level, d, all, paidPieces);
+		// 機能ブロック: ブロックを消して中身を散らす（ブロックのアイテムは上の collapse で払った分だけ出る）
+		LegoApi.Functional fn = LegoApi.FUNCTIONAL;
+		if (fn != null) {
+			for (Piece p : fnPieces) {
+				try {
+					fn.onCollapsed(level, p);
+				} catch (RuntimeException e) {
+					LOG.error("FUNCTIONAL.onCollapsed で失敗", e);
+				}
+			}
+		}
 		notifyGuide(level, List.of(), all);
 	}
 
@@ -475,12 +524,13 @@ public final class LegoWorldImpl implements LegoApi.World {
 			}
 			if (at == null) at = new double[] {cx, cy, cz};
 			int left = e.getValue();
-			ItemStack proto = LegoItems.INSTANCE.stack(p.type(), p.color(), 1);
+			ItemStack proto = dropStack(p, 1);
+			if (proto.isEmpty()) continue;
 			int max = proto.getMaxStackSize();
 			while (left > 0) {
 				int c = Math.min(max, left);
 				left -= c;
-				d.drops.add(new LegoWorldData.Drop(due, at[0], at[1] + 0.1, at[2], LegoItems.INSTANCE.stack(p.type(), p.color(), c)));
+				d.drops.add(new LegoWorldData.Drop(due, at[0], at[1] + 0.1, at[2], dropStack(p, c)));
 			}
 		}
 	}
@@ -533,8 +583,34 @@ public final class LegoWorldImpl implements LegoApi.World {
 
 	@Override
 	public List<Piece> piecesIn(ServerLevel level, int x0, int y30, int z0, int x1, int y31, int z1) {
-		return data(level).structure.inBox(Math.min(x0, x1), Math.min(y30, y31), Math.min(z0, z1),
-				Math.max(x0, x1), Math.max(y30, y31), Math.max(z0, z1));
+		return withoutFunctional(data(level).structure.inBox(Math.min(x0, x1), Math.min(y30, y31), Math.min(z0, z1),
+				Math.max(x0, x1), Math.max(y30, y31), Math.max(z0, z1)));
+	}
+
+	@Override
+	public Piece addFunctional(ServerLevel level, PieceType type, LegoColor color, int x, int y3, int z, int rot, boolean paid) {
+		if (type == null || !type.isFunctional() || color == null) return null;
+		LegoWorldData d = data(level);
+		Piece probe = new Piece(-1, type, color, x, y3, z, rot & 3);
+		Piece over = d.structure.overlapping(probe);
+		if (over != null) {
+			if (over.type() == type && over.x() == x && over.y3() == y3 && over.z() == z) {
+				if (paid && d.paid.add(over.id())) d.setDirty();
+				return over;
+			}
+			return null;
+		}
+		Piece p = new Piece(d.nextId++, type, color, x, y3, z, rot & 3);
+		if (!d.structure.add(p)) return null;
+		if (paid) d.paid.add(p.id());
+		d.pendingTouched.add(p);
+		d.setDirty();
+		return p;
+	}
+
+	@Override
+	public void removeFunctional(ServerLevel level, Piece piece) {
+		if (piece != null && piece.type().isFunctional()) removeInternal(level, piece);
 	}
 
 	@Override

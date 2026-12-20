@@ -10,5 +10,6 @@ public class LegoMod implements ModInitializer {
 		amaguri.lego.world.WorldInit.init();
 		amaguri.lego.guide.GuideInit.init();
 		amaguri.lego.press.PressInit.init();
+		amaguri.lego.fn.FnInit.init();
 	}
 }

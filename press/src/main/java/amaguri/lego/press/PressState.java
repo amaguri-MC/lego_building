@@ -94,9 +94,30 @@ public class PressState extends SimpleContainer {
 		this.pool = 0;
 	}
 
-	/** cost 単位ぶんを作れるか（たまり + 入れたブロック）。 */
+	/** 入れた品物がレゴ版にできる本物（チェスト等）なら、そのレゴ版 1 個。でなければ空。 */
+	public ItemStack fnResult() {
+		ItemStack in = getItem(0);
+		if (!PressRules.isFunctional(in)) return ItemStack.EMPTY;
+		ItemStack r = amaguri.lego.api.LegoApi.FUNCTIONAL.legoVersion(in).copy();
+		r.setCount(1);
+		return r;
+	}
+
+	/** 本物 n 個をレゴ版 n 個に変える分だけ入れた品物を減らす。足りなければ何も変えず false。 */
+	public boolean takeFn(int n) {
+		if (destroyed || n <= 0 || fnResult().isEmpty()) return false;
+		ItemStack in = getItem(0);
+		if (in.getCount() < n) return false;
+		in.shrink(n);
+		if (in.isEmpty()) getItems().set(0, ItemStack.EMPTY);
+		setChanged();
+		return true;
+	}
+
+	/** cost 単位ぶんを作れるか（たまり + 入れたブロック）。本物（チェスト等）を入れている間は単位にしない。 */
 	public boolean canMake(int cost) {
 		if (destroyed || cost <= 0) return false;
+		if (!fnResult().isEmpty()) return false;
 		return PressMath.blocksNeeded(pool, cost, perBlock()) <= blocks();
 	}
 

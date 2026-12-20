@@ -31,5 +31,7 @@
   "legobuild.press.color.blue": "青",
   "legobuild.press.color.light_blue": "水色",
   "legobuild.press.color.water": "水",
-  "legobuild.press.color.sand_green": "くすみ緑"
+  "legobuild.press.color.sand_green": "くすみ緑",
+  "legobuild.press.info.fn": "%s に変える（1個→1個）",
+  "legobuild.press.info.fn_stock": "手持ち %s個"
 }

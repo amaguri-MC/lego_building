@@ -1,0 +1,10 @@
+{
+  "block.legobuild.lego_chest": "レゴのチェスト",
+  "block.legobuild.lego_crafting_table": "レゴの作業台",
+  "block.legobuild.lego_furnace": "レゴのかまど",
+  "block.legobuild.lego_bed": "レゴのベッド",
+  "block.legobuild.lego_door": "レゴのドア",
+  "block.legobuild.lego_torch": "レゴのたいまつ",
+  "container.legobuild.lego_chest": "レゴのチェスト",
+  "container.legobuild.lego_furnace": "レゴのかまど"
+}

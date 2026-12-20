@@ -118,9 +118,15 @@ public class PressMenu extends AbstractContainerMenu {
 		return c.get(i);
 	}
 
+	/** 本物（チェスト等）を入れていて、レゴ版に 1:1 で変える状態か。 */
+	public boolean fnMode() {
+		return !state.fnResult().isEmpty();
+	}
+
 	/** いま出す枠から 1 個取ってよいか（加工機の中身を見て決める）。 */
 	public boolean canTake() {
 		if (!alive.getAsBoolean()) return false;
+		if (fnMode()) return !state.destroyed() && state.blocks() >= 1;
 		PieceType t = selectedType();
 		return t != null && selectedColor() != null && state.canMake(t.weight());
 	}
@@ -148,7 +154,9 @@ public class PressMenu extends AbstractContainerMenu {
 	public void refresh() {
 		if (clientSide) return;
 		ItemStack want = ItemStack.EMPTY;
-		if (LegoApi.PIECES != null && canTake()) {
+		if (fnMode()) {
+			if (canTake()) want = state.fnResult();
+		} else if (LegoApi.PIECES != null && canTake()) {
 			want = LegoApi.PIECES.stack(selectedType(), selectedColor(), 1);
 		}
 		ItemStack cur = result.getItem(0);
@@ -171,6 +179,11 @@ public class PressMenu extends AbstractContainerMenu {
 
 	/** 出す枠から取られた: 単位を払う。 */
 	void onResultTaken(ItemStack taken) {
+		if (fnMode()) {
+			if (!taken.isEmpty()) state.takeFn(taken.getCount());
+			refresh();
+			return;
+		}
 		PieceType t = selectedType();
 		if (t != null && !taken.isEmpty()) {
 			state.make(t.weight() * taken.getCount());
@@ -213,6 +226,14 @@ public class PressMenu extends AbstractContainerMenu {
 		if (made.isEmpty()) return ItemStack.EMPTY;
 		ItemStack ret = made.copy();
 		ItemStack moving = made.copy(); // 見本そのものは動かさない
+		if (fnMode()) {
+			if (!ItemStack.isSameItemSameComponents(made, state.fnResult())) return ItemStack.EMPTY;
+			if (!moveItemStackTo(moving, INV_START, INV_END, true)) return ItemStack.EMPTY;
+			int moved = ret.getCount() - moving.getCount();
+			if (moved > 0) state.takeFn(moved);
+			refresh();
+			return moving.isEmpty() ? ret : ItemStack.EMPTY;
+		}
 		if (!moveItemStackTo(moving, INV_START, INV_END, true)) return ItemStack.EMPTY;
 		if (!moving.isEmpty()) {
 			// 1 個ずつなので起きないはずだが、中途半端に入った場合は入った分だけ払う

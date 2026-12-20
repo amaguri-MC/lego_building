@@ -1,0 +1,334 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "legobuild:block/lego_bed_blanket",
+  "frame": "legobuild:block/lego_bed_frame",
+  "sheet": "legobuild:block/lego_bed_sheet",
+  "blanket": "legobuild:block/lego_bed_blanket",
+  "pillow": "legobuild:block/lego_bed_pillow"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    4,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    },
+    "south": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    },
+    "east": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    },
+    "west": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#frame"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4,
+    0
+   ],
+   "to": [
+    16,
+    13,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      3,
+      16,
+      12
+     ],
+     "texture": "#frame"
+    },
+    "south": {
+     "uv": [
+      0,
+      3,
+      16,
+      12
+     ],
+     "texture": "#frame"
+    },
+    "east": {
+     "uv": [
+      0,
+      3,
+      2,
+      12
+     ],
+     "texture": "#frame"
+    },
+    "west": {
+     "uv": [
+      0,
+      3,
+      2,
+      12
+     ],
+     "texture": "#frame"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#frame"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#frame"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    4,
+    2
+   ],
+   "to": [
+    15,
+    7,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      9,
+      15,
+      12
+     ],
+     "texture": "#sheet"
+    },
+    "east": {
+     "uv": [
+      2,
+      9,
+      16,
+      12
+     ],
+     "texture": "#sheet"
+    },
+    "west": {
+     "uv": [
+      2,
+      9,
+      16,
+      12
+     ],
+     "texture": "#sheet"
+    },
+    "up": {
+     "uv": [
+      1,
+      2,
+      15,
+      16
+     ],
+     "texture": "#sheet"
+    },
+    "down": {
+     "uv": [
+      1,
+      2,
+      15,
+      16
+     ],
+     "texture": "#sheet"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    7,
+    3
+   ],
+   "to": [
+    13,
+    9,
+    7
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      7,
+      13,
+      9
+     ],
+     "texture": "#pillow"
+    },
+    "south": {
+     "uv": [
+      3,
+      7,
+      13,
+      9
+     ],
+     "texture": "#pillow"
+    },
+    "east": {
+     "uv": [
+      3,
+      7,
+      7,
+      9
+     ],
+     "texture": "#pillow"
+    },
+    "west": {
+     "uv": [
+      3,
+      7,
+      7,
+      9
+     ],
+     "texture": "#pillow"
+    },
+    "up": {
+     "uv": [
+      3,
+      3,
+      13,
+      7
+     ],
+     "texture": "#pillow"
+    },
+    "down": {
+     "uv": [
+      3,
+      3,
+      13,
+      7
+     ],
+     "texture": "#pillow"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    4.5,
+    8
+   ],
+   "to": [
+    15.5,
+    8,
+    16
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      8,
+      15.5,
+      11.5
+     ],
+     "texture": "#blanket"
+    },
+    "east": {
+     "uv": [
+      8,
+      8,
+      16,
+      11.5
+     ],
+     "texture": "#blanket"
+    },
+    "west": {
+     "uv": [
+      8,
+      8,
+      16,
+      11.5
+     ],
+     "texture": "#blanket"
+    },
+    "up": {
+     "uv": [
+      0.5,
+      8,
+      15.5,
+      16
+     ],
+     "texture": "#blanket"
+    },
+    "down": {
+     "uv": [
+      0.5,
+      8,
+      15.5,
+      16
+     ],
+     "texture": "#blanket"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/door_top_right",
+ "textures": {
+  "bottom": "legobuild:block/lego_door_bottom",
+  "top": "legobuild:block/lego_door_top"
+ }
+}

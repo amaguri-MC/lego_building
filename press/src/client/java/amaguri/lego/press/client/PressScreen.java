@@ -156,6 +156,11 @@ public class PressScreen extends AbstractContainerScreen<PressMenu> {
 		int per = menu.state().perBlock();
 		int blocks = menu.state().blocks();
 		int pool = menu.state().pool();
+		if (menu.fnMode()) {
+			g.text(font, Component.translatable("legobuild.press.info.fn", menu.state().fnResult().getHoverName()), x, y, 0xFF1B5E20, false);
+			g.text(font, Component.translatable("legobuild.press.info.fn_stock", blocks), x, y + 20, TEXT, false);
+			return;
+		}
 		if (t == null) {
 			g.text(font, Component.translatable("legobuild.press.hint.pick"), x, y, TEXT, false);
 		} else {

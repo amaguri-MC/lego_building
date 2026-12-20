@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -38,7 +39,15 @@ public final class LegoApi {
 		Piece place(ServerLevel level, ServerPlayer by, PieceType type, LegoColor color, int x, int y3, int z, int rot);
 		/** 部品を消す（アイテムは出さない）。物理を回す。 */
 		void remove(ServerLevel level, Piece piece);
-		/** 箱の中にかかる部品（両端含む、y3 単位）。 */
+		/**
+		 * 機能ブロック（PieceType.isFunctional の種類。ブロックは呼び出し側が先に置いておく）を部品として登録し、物理を回す。
+		 * 同じ場所に同じ種類が登録済みならそれを返す（paid が true なら印を付ける）。他の部品と重なるなら null。
+		 * paid = サバイバルで置いた（崩れたとき Functional.item をアイテムとして出す）。
+		 */
+		default Piece addFunctional(ServerLevel level, PieceType type, LegoColor color, int x, int y3, int z, int rot, boolean paid) { return null; }
+		/** 機能ブロックの部品を消す（アイテムは出さない）。物理を回す。ブロックが消えたときは world が自分で呼ぶ。 */
+		default void removeFunctional(ServerLevel level, Piece piece) {}
+		/** 箱の中にかかる部品（両端含む、y3 単位）。機能ブロックは含まない。 */
 		List<Piece> piecesIn(ServerLevel level, int x0, int y30, int z0, int x1, int y31, int z1);
 		/** レゴ基礎板ブロックを置く。 */
 		void placeBaseplate(ServerLevel level, BlockPos pos);
@@ -61,8 +70,21 @@ public final class LegoApi {
 		default void onChanged(ServerLevel level, List<Piece> added, List<Piece> removed) {}
 	}
 
+	/** 持ち主: fn。レゴ版の機能ブロック（チェスト・作業台・かまど・ベッド・ドア・たいまつ）。world と press が呼ぶ。 */
+	public interface Functional {
+		/** レゴ部品として構造に入る機能ブロック（チェスト・作業台・かまど・ベッド）か。world は地面（GroundQuery）から外す。 */
+		boolean isFunctional(BlockState state);
+		/** 物理で崩れた（部品は構造から消えた後）: ブロックを消し、中身をその場に散らす。ブロックのアイテムは出さない。 */
+		void onCollapsed(ServerLevel level, Piece piece);
+		/** 崩れたときに戻るアイテム（world がサバイバルで置いた部品の分だけ出す）。 */
+		ItemStack item(Piece piece);
+		/** レゴ加工機: 本物の品物（チェスト等）1 個に対応するレゴ版 1 個。対象外なら ItemStack.EMPTY。 */
+		ItemStack legoVersion(ItemStack real);
+	}
+
 	public static Pieces PIECES;
 	public static Cells CELLS;
 	public static World WORLD;
 	public static Guide GUIDE = new Guide() {};
+	public static Functional FUNCTIONAL;
 }
