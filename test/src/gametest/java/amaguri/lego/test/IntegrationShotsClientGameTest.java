@@ -31,7 +31,6 @@ public class IntegrationShotsClientGameTest implements FabricClientGameTest {
 		java.util.concurrent.CompletableFuture<Void> reload = ctx.computeOnClient(mc -> {
 			mc.options.languageCode = "ja_jp";
 			mc.getLanguageManager().setSelected("ja_jp");
-			mc.options.renderDistance().set(12);
 			return mc.reloadResourcePacks();
 		});
 		ctx.waitFor(mc -> reload.isDone(), 2400);
@@ -130,7 +129,7 @@ public class IntegrationShotsClientGameTest implements FabricClientGameTest {
 			});
 			ctx.waitTicks(20);
 			checkProgress(sp, totalE, 0);
-			double de = 100;
+			double de = 88;
 			// 正面
 			look(sp, ex + fe[0] * de, ge.y0() + hEif * 0.5, ez + fe[1] * de, ex, ge.y0() + hEif * 0.45, ez);
 			settleView(ctx, sp);
