@@ -72,6 +72,15 @@ public class FnGameTest {
 		return n;
 	}
 
+	/** 調べる用: 近くのその品物の場所の一覧。 */
+	private static String where(ServerLevel level, BlockPos center, Item item) {
+		StringBuilder b = new StringBuilder(" [中心 " + center.toShortString() + "]");
+		for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(center).inflate(64, 64, 64))) {
+			if (e.getItem().is(item)) b.append(" ").append(e.getItem().getCount()).append("@").append(e.blockPosition().toShortString());
+		}
+		return b.toString();
+	}
+
 	private static Piece fnAt(ServerLevel level, BlockPos pos) {
 		Piece p = W().pieceAt(level, pos.getX(), pos.getY() * 3, pos.getZ());
 		return p != null && p.type().isFunctional() ? p : null;
@@ -248,7 +257,7 @@ public class FnGameTest {
 			helper.assertTrue(fnAt(level, chest) == null, "部品も消える");
 			helper.runAfterDelay(40, () -> {
 				helper.assertValueEqual(countItems(level, o, Items.DIAMOND, 4), 7, "中身はその場に散る（消えない・増えない）");
-				helper.assertValueEqual(countItems(level, o, FnBlocks.CHEST_ITEM, 6), 0, "クリエで置いたものはアイテムに戻らない");
+				helper.assertValueEqual(countItems(level, o, FnBlocks.CHEST_ITEM, 6), 0, "クリエで置いたものはアイテムに戻らない" + where(level, o, FnBlocks.CHEST_ITEM));
 				helper.succeed();
 			});
 		});
@@ -270,7 +279,7 @@ public class FnGameTest {
 		((LegoChestBlockEntity) level.getBlockEntity(chest)).setItem(4, new ItemStack(Items.EMERALD, 9));
 		helper.runAfterDelay(45, () -> {
 			helper.assertTrue(level.getBlockState(chest).isAir(), "横に付けただけのチェストは落ちる");
-			helper.assertValueEqual(countItems(level, chest, FnBlocks.CHEST_ITEM, 10), 1, "サバイバルで置いたチェストは 1 個だけ戻る");
+			helper.assertValueEqual(countItems(level, chest, FnBlocks.CHEST_ITEM, 10), 1, "サバイバルで置いたチェストは 1 個だけ戻る" + where(level, chest, FnBlocks.CHEST_ITEM));
 			helper.assertValueEqual(countItems(level, chest, Items.EMERALD, 10), 9, "中身も 9 個そのまま");
 			helper.succeed();
 		});

@@ -498,31 +498,29 @@ public final class LegoWorldImpl implements LegoApi.World {
 		long due = level.getGameTime() + Debris.LIFE;
 		for (int k = 0; k < m; k++) d.drops.add(new LegoWorldData.Drop(due, ends[k][0], ends[k][1], ends[k][2], null));
 
-		// アイテムは種類×色ごとにまとめる。出す場所は同じ種類×色の塊が着いた場所（無ければ一番近い塊）
+		// アイテムは「着いた場所×種類×色」ごとにまとめる。出す場所は同じ種類×色の塊のうち、その部品に一番近い塊が着いた場所
+		// （無ければ一番近い塊）。同じ tick に離れた所で崩れても、それぞれの場所に出る。
 		Map<Long, Integer> counts = new LinkedHashMap<>();
 		Map<Long, Piece> sample = new LinkedHashMap<>();
 		for (Piece p : paidPieces) {
-			long key = ((long) LegoItems.typeIndex(p.type()) << 8) | p.color().ordinal();
+			double px = p.x() + p.sx() / 2.0, py = p.y3() / 3.0 + p.h() / 6.0, pz = p.z() + p.sz() / 2.0;
+			int best = -1;
+			double bd = Double.MAX_VALUE;
+			for (int k = 0; k < m; k++) {
+				Piece q = chipPieces.get(k);
+				Debris.Chip c = chips.get(k);
+				double dd = (c.x() - px) * (c.x() - px) + (c.y() - py) * (c.y() - py) + (c.z() - pz) * (c.z() - pz);
+				if (q.type() != p.type() || q.color() != p.color()) dd += 1e9;
+				if (dd < bd) { bd = dd; best = k; }
+			}
+			long key = ((long) (best + 1) << 16) | ((long) LegoItems.typeIndex(p.type()) << 8) | p.color().ordinal();
 			counts.merge(key, 1, Integer::sum);
 			sample.putIfAbsent(key, p);
 		}
 		for (Map.Entry<Long, Integer> e : counts.entrySet()) {
 			Piece p = sample.get(e.getKey());
-			double[] at = null;
-			for (int k = 0; k < m && at == null; k++) {
-				Piece q = chipPieces.get(k);
-				if (q.type() == p.type() && q.color() == p.color()) at = ends[k];
-			}
-			if (at == null) {
-				double best = Double.MAX_VALUE;
-				double px = p.x() + p.sx() / 2.0, pz = p.z() + p.sz() / 2.0;
-				for (int k = 0; k < m; k++) {
-					Debris.Chip c = chips.get(k);
-					double dd = (c.x() - px) * (c.x() - px) + (c.z() - pz) * (c.z() - pz);
-					if (dd < best) { best = dd; at = ends[k]; }
-				}
-			}
-			if (at == null) at = new double[] {cx, cy, cz};
+			int k = (int) (e.getKey() >>> 16) - 1;
+			double[] at = k >= 0 ? ends[k] : new double[] {cx, cy, cz};
 			int left = e.getValue();
 			ItemStack proto = dropStack(p, 1);
 			if (proto.isEmpty()) continue;
