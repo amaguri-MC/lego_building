@@ -16,6 +16,8 @@ public final class PressRules {
 		if (!stack.getComponentsPatch().isEmpty()) return false; // 箱の中身・名前付きなどは入れない
 		Block block = bi.getBlock();
 		if (block == PressInit.PRESS_BLOCK) return false;
+		// 基礎板は建設地で自動で敷かれる（素材にすると増やせてしまう）
+		if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath().equals("baseplate")) return false;
 		BlockState st = block.defaultBlockState();
 		return Block.isShapeFullBlock(st.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
 	}

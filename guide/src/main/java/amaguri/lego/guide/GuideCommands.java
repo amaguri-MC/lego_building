@@ -22,13 +22,13 @@ public final class GuideCommands {
 	static void register(CommandDispatcher<CommandSourceStack> d) {
 		d.register(Commands.literal("lego")
 				.then(Commands.literal("list").executes(GuideCommands::list))
-				.then(Commands.literal("site").then(Commands.argument("id", StringArgumentType.word())
+				.then(Commands.literal("site").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(Commands.argument("id", StringArgumentType.word())
 						.suggests((c, b) -> SharedSuggestionProvider.suggest(Blueprints.all().keySet(), b))
 						.executes(GuideCommands::site)))
-				.then(Commands.literal("rotate").executes(GuideCommands::rotate))
-				.then(Commands.literal("confirm").executes(GuideCommands::confirm))
-				.then(Commands.literal("cancel").executes(GuideCommands::cancel))
-				.then(Commands.literal("remove").executes(GuideCommands::remove))
+				.then(Commands.literal("rotate").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::rotate))
+				.then(Commands.literal("confirm").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::confirm))
+				.then(Commands.literal("cancel").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::cancel))
+				.then(Commands.literal("remove").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(GuideCommands::remove))
 				.then(Commands.literal("progress").executes(GuideCommands::progress))
 				.then(Commands.literal("materials").executes(GuideCommands::materials)));
 	}
