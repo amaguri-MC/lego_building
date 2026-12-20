@@ -17,7 +17,7 @@ from lib import Voxels, pack, order, write_json, size_of  # noqa: E402
 SX, SZ = 40, 32
 SY3 = 36 * 3
 ROOF = "dark_brown"
-F1H, F2H, F3H = 6, 5, 5          # 各層の壁の高さ（ブロック）
+F1H, F2H, F3H = 6, 4, 5          # 各層の壁の高さ（ブロック）
 ROOF2 = (2, 2, 1, 1)             # 屋根 2 の段ごとの縮み（上ほど急）
 ROOF3 = (2, 1, 1, 1)
 
