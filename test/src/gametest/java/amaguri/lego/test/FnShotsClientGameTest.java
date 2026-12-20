@@ -51,7 +51,8 @@ public class FnShotsClientGameTest implements FabricClientGameTest {
 				ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
 				ServerLevel lv = pl.level();
 				BlockPos f = pl.blockPosition();
-				BlockPos O = new BlockPos(f.getX() - 6, f.getY() - 1, f.getZ() - 12);
+				// 他のテストの仮の描画（world のテストが残す箱）と重ならないよう、スポーンから離す
+				BlockPos O = new BlockPos(f.getX() + 60, f.getY() - 1, f.getZ() - 12);
 				for (int dx = 0; dx < 13; dx++) for (int dz = 0; dz < 4; dz++) LegoApi.WORLD.placeBaseplate(lv, O.offset(dx, 0, dz));
 				BlockPos r = O.offset(0, 1, 1);
 				set(lv, r.offset(1, 0, 0), FnBlocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.SOUTH));
@@ -66,7 +67,7 @@ public class FnShotsClientGameTest implements FabricClientGameTest {
 			});
 			int ox = o[0], oy = o[1], oz = o[2];
 			ctx.getInput().pressKey(opt -> opt.keyToggleGui); // F1: 手と HUD を隠す
-			look(sp, ox + 6.5, oy + 4.2, oz + 8.5, ox + 6.5, oy + 1.2, oz + 1.5);
+			look(sp, ox + 6.5, oy + 3.6, oz + 7.5, ox + 6.5, oy + 1.2, oz + 1.5);
 			settle(ctx, sp);
 			shot(ctx, "fn_1_lineup");
 			look(sp, ox + 3.5, oy + 2.6, oz + 4.5, ox + 3.5, oy + 1.4, oz + 1.5);
@@ -148,6 +149,9 @@ public class FnShotsClientGameTest implements FabricClientGameTest {
 			look(sp, hx + 4.5, hy + 8.5, hz + 11.5, hx + 4.5, hy + 1.0, hz + 3.0);
 			settle(ctx, sp);
 			shot(ctx, "fn_5_night_torch");
+			look(sp, hx + 4.5, hy + 4.5, hz + 4.8, hx + 4.0, hy + 1.2, hz + 1.5);
+			settle(ctx, sp);
+			shot(ctx, "fn_5b_night_torch_close");
 			sp.getServer().runCommand("time set 6000");
 
 			// ---- 浮かせたチェストが崩れる ----
