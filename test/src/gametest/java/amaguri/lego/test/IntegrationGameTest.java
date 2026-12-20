@@ -251,4 +251,37 @@ public class IntegrationGameTest {
 		}
 		helper.succeed();
 	}
+	/** アーチの下は空洞で、視線の先に手の届くブロックが無い。空中を狙って使っても（use）ガイドに吸着して置けること（0.1.2 の不具合）。 */
+	@GameTest(maxTicks = 200)
+	public void archSnapsWhenAimingAtAir(GameTestHelper helper) {
+		helper.assertTrue(LegoApi.WORLD instanceof LegoWorldImpl, "本物の WORLD が入っていない");
+		ServerLevel level = helper.getLevel();
+		try (Stage s = new Stage(level, "test_house", baseX(helper, 4), baseZ(helper))) {
+			int arch = -1;
+			for (int i = 0; i < s.site.total(); i++) {
+				if (s.site.pieces.get(i).type().id().startsWith("arch_")) { arch = i; break; }
+			}
+			helper.assertTrue(arch > 0, "test_house にアーチが無い");
+			s.buildInOrder(helper, arch);
+			Piece g = s.site.pieces.get(arch);
+			double cx = g.x() + g.sx() / 2.0, cy = (g.y3() + g.topY3()) / 6.0, cz = g.z() + g.sz() / 2.0;
+			// 斜め上から見下ろす（アーチの真ん中を狙い、向こうは空洞の下＝手の届かない所）
+			for (double[] off : new double[][] {{0, 2.2, -2.6}, {0, 2.2, 2.6}, {-2.6, 2.2, 0}, {2.6, 2.2, 0}}) {
+				ServerPlayer player = helper.makeMockServerPlayerInLevel();
+				double ex = cx + off[0], ey = cy + off[1], ez = cz + off[2];
+				player.setPos(ex, ey - (player.getEyeY() - player.getY()), ez);
+				double dx = cx - ex, dy = cy - ey, dz = cz - ez;
+				player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+				player.setXRot((float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+				net.minecraft.world.item.ItemStack st = LegoApi.PIECES.stack(g.type(), g.color(), 1);
+				player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, st);
+				st.getItem().use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+				settle(level);
+				if (s.site.isDone(arch)) break;
+			}
+			helper.assertTrue(s.site.isDone(arch), "空中を狙ってアーチ（" + g.type().id() + "）をガイドに置けない");
+			helper.assertTrue(s.counter.removed == 0, "アーチを置いたら崩れた");
+		}
+		helper.succeed();
+	}
 }

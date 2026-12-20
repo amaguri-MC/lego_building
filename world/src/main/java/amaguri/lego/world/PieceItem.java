@@ -7,7 +7,9 @@ import amaguri.lego.core.PieceType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +68,37 @@ public class PieceItem extends Item {
 		boolean paid = player != null && !player.hasInfiniteMaterials();
 		if (paid && stack.isEmpty()) return InteractionResult.FAIL;
 		Piece placed = LegoWorldImpl.INSTANCE.placeInternal(level, sp, type, color, x, y3, z, rot, paid);
-		if (placed == null) return InteractionResult.FAIL;
+		if (placed == null) {
+			LegoWorldImpl.LOG.info("置けなかった: {} {} {},{},{} rot{}（吸着 {}）", type.id(), color == null ? "?" : color.id(), x, y3, z, rot, target != null);
+			return InteractionResult.FAIL;
+		}
+		if (paid) stack.shrink(1);
+		return InteractionResult.SUCCESS;
+	}
+	/**
+	 * ブロックを狙っていない（空中を狙った）ときの使用。アーチの下のように、ガイドの部品の向こうに
+	 * 手の届くブロックが無い所でも、ガイドに吸着して置けるようにする。
+	 */
+	@Override
+	public InteractionResult use(Level lv, Player player, InteractionHand hand) {
+		if (!(lv instanceof ServerLevel level) || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
+		ItemStack stack = player.getItemInHand(hand);
+		LegoColor color = LegoItems.INSTANCE.color(stack);
+		Piece target;
+		try {
+			target = LegoApi.GUIDE.snap(sp, type, color, null, null);
+		} catch (RuntimeException e) {
+			LegoWorldImpl.LOG.error("GUIDE.snap で失敗", e);
+			return InteractionResult.PASS;
+		}
+		if (target == null) return InteractionResult.PASS;
+		boolean paid = !player.hasInfiniteMaterials();
+		if (paid && stack.isEmpty()) return InteractionResult.FAIL;
+		Piece placed = LegoWorldImpl.INSTANCE.placeInternal(level, sp, type, color, target.x(), target.y3(), target.z(), target.rot(), paid);
+		if (placed == null) {
+			LegoWorldImpl.LOG.info("ガイドの位置に置けなかった: {} {} {},{},{} rot{}", type.id(), color.id(), target.x(), target.y3(), target.z(), target.rot());
+			return InteractionResult.FAIL;
+		}
 		if (paid) stack.shrink(1);
 		return InteractionResult.SUCCESS;
 	}
