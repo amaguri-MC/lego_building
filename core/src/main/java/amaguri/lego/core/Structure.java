@@ -1,6 +1,7 @@
 package amaguri.lego.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -15,6 +16,104 @@ public final class Structure {
 
     private final HashMap<Long, Piece> cells = new HashMap<>();
     private final LinkedHashMap<Long, Piece> byId = new LinkedHashMap<>();
+    private final HashMap<Long, Node> nodes = new HashMap<>();
+    int epoch = 0;
+
+    /** 物理用の索引: 部品 1 個ぶん。接続（上下の隣）は add/remove のときに更新する。 */
+    static final class Node {
+        final Piece p;
+        final ArrayList<Link> down = new ArrayList<>(4);
+        final ArrayList<Link> up = new ArrayList<>(4);
+        int[] free; // 底の接続マスのうち、真下に部品が無いマスの (x,z) の並び（遅延計算）
+        int mark;
+        int idx;
+        boolean dead;
+
+        Node(Piece p) { this.p = p; }
+    }
+
+    /** 上の部品の底の接続マスと下の部品のポッチが重なる所。xz は重なったマスの (x,z) の並び。 */
+    static final class Link {
+        final Node upper, lower;
+        final int[] xz;
+
+        Link(Node upper, Node lower, int[] xz) {
+            this.upper = upper;
+            this.lower = lower;
+            this.xz = xz;
+        }
+    }
+
+    Node node(long id) { return nodes.get(id); }
+
+    Collection<Node> allNodes() { return nodes.values(); }
+
+    /** 底の接続マスのうち真下に部品が無いマス (x,z) の並び。 */
+    int[] freeBottom(Node nd) {
+        int[] f = nd.free;
+        if (f != null) return f;
+        Piece p = nd.p;
+        int[] bc = p.worldBottomCells();
+        int[] r = new int[bc.length / 3 * 2];
+        int k = 0;
+        for (int i = 0; i < bc.length; i += 3) {
+            if (cells.get(key(bc[i], p.y3() - 1, bc[i + 2])) != null) continue;
+            r[k++] = bc[i];
+            r[k++] = bc[i + 2];
+        }
+        nd.free = k == r.length ? r : Arrays.copyOf(r, k);
+        return nd.free;
+    }
+
+    /** q の占めるマスの真上にある部品の freeBottom を作り直させる。 */
+    private void invalidateAbove(Piece q) {
+        int[] c = q.worldCells();
+        for (int i = 0; i < c.length; i += 3) {
+            Piece r = cells.get(key(c[i], c[i + 1] + 1, c[i + 2]));
+            if (r != null && r != q) {
+                Node nr = nodes.get(r.id());
+                if (nr != null) nr.free = null;
+            }
+        }
+    }
+
+    /** 下 (below=true: 自分の底の接続マス ∩ 下のポッチ) または上 (自分のポッチ ∩ 上の底) の接続を作る。 */
+    private void linkRun(Node nd, boolean below) {
+        Piece p = nd.p;
+        int[] c = below ? p.worldBottomCells() : p.worldStudCells();
+        Node[] others = null;
+        int[][] lists = null;
+        int[] counts = null;
+        int no = 0;
+        for (int i = 0; i < c.length; i += 3) {
+            Piece q = cells.get(key(c[i], below ? p.y3() - 1 : p.topY3(), c[i + 2]));
+            if (q == null) continue;
+            if (below ? (q.topY3() != p.y3() || !q.hasStudAt(c[i], c[i + 2]))
+                      : (q.y3() != p.topY3() || !q.hasBottomAt(c[i], c[i + 2]))) continue;
+            Node nq = nodes.get(q.id());
+            if (others == null) {
+                int cap = c.length / 3;
+                others = new Node[cap];
+                lists = new int[cap][];
+                counts = new int[cap];
+            }
+            int slot = -1;
+            for (int k = 0; k < no; k++) if (others[k] == nq) { slot = k; break; }
+            if (slot < 0) {
+                slot = no++;
+                others[slot] = nq;
+                lists[slot] = new int[c.length / 3 * 2];
+            }
+            lists[slot][counts[slot]++] = c[i];
+            lists[slot][counts[slot]++] = c[i + 2];
+        }
+        for (int k = 0; k < no; k++) {
+            int[] xz = Arrays.copyOf(lists[k], counts[k]);
+            Link l = below ? new Link(nd, others[k], xz) : new Link(others[k], nd, xz);
+            l.upper.down.add(l);
+            l.lower.up.add(l);
+        }
+    }
 
     private static long key(int x, int y3, int z) {
         return (((x + OFF) & MASK) << 42) | (((y3 + OFF) & MASK) << 21) | ((z + OFF) & MASK);
@@ -27,6 +126,11 @@ public final class Structure {
         int[] c = p.worldCells();
         for (int i = 0; i < c.length; i += 3) cells.put(key(c[i], c[i + 1], c[i + 2]), p);
         byId.put(p.id(), p);
+        Node nd = new Node(p);
+        nodes.put(p.id(), nd);
+        linkRun(nd, true);
+        linkRun(nd, false);
+        invalidateAbove(p);
         return true;
     }
 
@@ -46,6 +150,11 @@ public final class Structure {
         if (q == null) return false;
         int[] c = q.worldCells();
         for (int i = 0; i < c.length; i += 3) cells.remove(key(c[i], c[i + 1], c[i + 2]));
+        Node nd = nodes.remove(q.id());
+        nd.dead = true;
+        for (Link l : nd.down) l.lower.up.remove(l);
+        for (Link l : nd.up) l.upper.down.remove(l);
+        invalidateAbove(q);
         return true;
     }
 

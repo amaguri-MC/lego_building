@@ -70,6 +70,8 @@ public final class PhysicsTest {
         testArch();
         testBlueprint();
         testPerformance();
+        testIncrementalPerformance();
+        testRandomAgainstFull();
         System.out.println(checks + " 件中 " + failures + " 件失敗");
         if (failures > 0) System.exit(1);
     }
@@ -384,6 +386,130 @@ public final class PhysicsTest {
                     s.add(new Piece(id++, t, LegoColor.WHITE, x, layer * 3, z, rot));
         }
         return s;
+    }
+
+
+    /** 2500 部品（50 段 × 50 個）。 */
+    static Structure structure2500() {
+        Structure s = new Structure();
+        long id = 0;
+        PieceType t = PieceType.byId("brick_2x4");
+        for (int layer = 0; layer < 50; layer++) {
+            int rot = layer % 2;
+            int sx = rot == 0 ? 2 : 4, sz = rot == 0 ? 4 : 2;
+            for (int x = 0; x < 20; x += sx)
+                for (int z = 0; z < 20; z += sz)
+                    s.add(new Piece(id++, t, LegoColor.WHITE, x, layer * 3, z, rot));
+        }
+        return s;
+    }
+
+    static void testIncrementalPerformance() {
+        Structure s = structure2500();
+        check("2500 部品", s.size() == 2500);
+        long id = 100000;
+        int runs = 41;
+        long[] add = new long[runs], rem = new long[runs];
+        boolean stable = true;
+        for (int i = 0; i < runs; i++) {
+            // 一番上に 1 個足す（隣と食い違わない位置。段 50 は rot0）
+            Piece p = new Piece(id++, PieceType.byId("brick_2x4"), LegoColor.RED, 2 * (i % 10), 150, 4 * (i % 5), 0);
+            s.add(p);
+            long t0 = System.nanoTime();
+            List<List<Piece>> fell = Physics.settle(s, CLUTCH_FLOOR, List.of(p));
+            add[i] = System.nanoTime() - t0;
+            if (!fell.isEmpty()) stable = false;
+            s.remove(p);
+            t0 = System.nanoTime();
+            fell = Physics.settle(s, CLUTCH_FLOOR, List.of(p));
+            rem[i] = System.nanoTime() - t0;
+            if (!fell.isEmpty()) stable = false;
+        }
+        java.util.Arrays.sort(add);
+        java.util.Arrays.sort(rem);
+        double ma = add[runs / 2] / 1e6, mr = rem[runs / 2] / 1e6;
+        System.out.printf("2500 部品に 1 個足す settle: 中央値 %.2f ms / 消す: 中央値 %.2f ms%n", ma, mr);
+        check("2500 部品に 1 個足しても崩れない", stable && s.size() == 2500);
+        check("2500 部品に 1 個足す settle が 5ms 以内（中央値）", ma <= 5.0);
+        check("2500 部品から 1 個消す settle が 5ms 以内（中央値）", mr <= 5.0);
+    }
+
+    private static String norm(List<List<Piece>> gs) {
+        StringBuilder sb = new StringBuilder();
+        for (List<Piece> g : gs) {
+            long[] ids = g.stream().mapToLong(Piece::id).sorted().toArray();
+            sb.append(java.util.Arrays.toString(ids)).append(';');
+        }
+        return sb.toString();
+    }
+
+    private static String dump(Structure s) {
+        return s.pieces().stream().mapToLong(Piece::id).sorted().boxed().toList().toString();
+    }
+
+    /** ランダムな構造で、増分の settle(touched) が全計算（PhysicsRef・touched なし）と同じ結果になること。 */
+    static void testRandomAgainstFull() {
+        java.util.Random rnd = new java.util.Random(12345);
+        List<PieceType> types = PieceType.all();
+        int cases = 1200, steps = 0, falls = 0, mismatches = 0, removals = 0;
+        String firstBad = null;
+        for (int c = 0; c < cases; c++) {
+            final int seed = rnd.nextInt();
+            // 地面: y3==0 は基礎板。ほかに y3 が 3 の倍数のところへ、場所で決まる足場(REST)と基礎板をばらまく
+            GroundQuery g = (x, y3, z) -> {
+                if (y3 == 0) return GroundQuery.Ground.CLUTCH;
+                if (y3 % 3 != 0) return GroundQuery.Ground.NONE;
+                int hsh = (x * 73856093) ^ (y3 * 19349663) ^ (z * 83492791) ^ seed;
+                hsh = (hsh ^ (hsh >>> 13)) & 31;
+                return hsh == 0 ? GroundQuery.Ground.REST : hsh == 1 ? GroundQuery.Ground.CLUTCH : GroundQuery.Ground.NONE;
+            };
+            Structure a = new Structure(), b = new Structure();
+            List<Piece> placed = new ArrayList<>();
+            long id = 0;
+            int n = 10 + rnd.nextInt(40);
+            for (int st = 0; st < n; st++) {
+                boolean remove = !placed.isEmpty() && rnd.nextInt(8) == 0;
+                Piece touched;
+                if (remove) {
+                    touched = placed.get(rnd.nextInt(placed.size()));
+                    a.remove(touched);
+                    b.remove(touched);
+                    removals++;
+                } else {
+                    PieceType t = types.get(rnd.nextInt(types.size()));
+                    int rot = rnd.nextInt(4), x, y3, z;
+                    int mode = rnd.nextInt(10);
+                    if (placed.isEmpty() || mode < 2) {
+                        x = rnd.nextInt(8); y3 = 0; z = rnd.nextInt(8);
+                    } else if (mode < 8) {
+                        Piece q = placed.get(rnd.nextInt(placed.size()));
+                        x = q.x() + rnd.nextInt(7) - 3;
+                        z = q.z() + rnd.nextInt(7) - 3;
+                        y3 = q.topY3();
+                    } else {
+                        x = rnd.nextInt(8); y3 = rnd.nextInt(12); z = rnd.nextInt(8);
+                    }
+                    touched = new Piece(id++, t, LegoColor.values()[rnd.nextInt(18)], x, y3, z, rot);
+                    if (!a.add(touched)) continue;
+                    b.add(touched);
+                }
+                List<List<Piece>> ra = Physics.settle(a, g, List.of(touched));
+                List<List<Piece>> rb = PhysicsRef.settle(b, g, null);
+                steps++;
+                if (!ra.isEmpty()) falls++;
+                if (!norm(ra).equals(norm(rb)) || !dump(a).equals(dump(b))) {
+                    mismatches++;
+                    if (firstBad == null) firstBad = "case " + c + " step " + st + " fast=" + norm(ra) + " ref=" + norm(rb);
+                }
+                // 落ちた部品は両方から消えている。placed を作り直す
+                placed.removeIf(p -> !a.contains(p));
+                if (!remove) placed.add(touched);
+                placed.removeIf(p -> !a.contains(p));
+            }
+        }
+        System.out.println("ランダム照合: " + cases + " 例 / " + steps + " 回の settle / うち崩れあり " + falls + " 回 / 消す " + removals + " 回");
+        if (firstBad != null) System.out.println("最初の不一致: " + firstBad);
+        check("ランダム構造 " + cases + " 例で全計算と結果が一致", mismatches == 0 && steps > 5000 && falls > 200);
     }
 
     static void testPerformance() {
