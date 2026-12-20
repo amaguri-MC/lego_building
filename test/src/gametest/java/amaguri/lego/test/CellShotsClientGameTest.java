@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -90,10 +90,10 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			sp.getServer().runOnServer(s -> giveItems(s, e));
 			hud(ctx, false);
 			shot(ctx, sp, e.offset(0, 2, 0), e.offset(0, -1, 4), "cell_5_hotbar");
-			ctx.runOnClient(mc -> mc.setScreen(new InventoryScreen(mc.player)));
+			ctx.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
 			ctx.waitTicks(20);
 			ctx.takeScreenshot("cell_5b_inventory");
-			ctx.runOnClient(mc -> mc.setScreen(null));
+			ctx.setScreen(() -> null);
 			ctx.waitTicks(5);
 		}
 	}
@@ -199,7 +199,7 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 		// 基礎板ブロックは world 担当なので、モデルだけを item_display で 1 マスずつ並べて床にする
 		for (int x = 0; x < 12; x++) {
 			for (int z = 0; z < 12; z++) {
-				Display.ItemDisplay d = EntityType.ITEM_DISPLAY.create(lvl, EntitySpawnReason.COMMAND);
+				Display.ItemDisplay d = EntityTypes.ITEM_DISPLAY.create(lvl, EntitySpawnReason.COMMAND);
 				if (d == null) continue;
 				d.setPos(o.getX() + x + 0.5, o.getY() - 0.5, o.getZ() + z + 0.5);
 				d.getSlot(0).set(model("baseplate", -1));
