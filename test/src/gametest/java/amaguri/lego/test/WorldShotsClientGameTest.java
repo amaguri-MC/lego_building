@@ -82,8 +82,8 @@ public class WorldShotsClientGameTest implements FabricClientGameTest {
 				// 左手前に小さな家
 				w.placeInternal(lvl, null, T("brick_2x4"), LegoColor.TAN, O.getX() + 6, y0, O.getZ() + 5, 1, true);
 				w.placeInternal(lvl, null, T("slope_4x2"), LegoColor.RED, O.getX() + 6, y0 + 3, O.getZ() + 5, 2, true);
-				// 右手前にアーチ
-				w.placeInternal(lvl, null, T("arch_1x4"), LegoColor.DARK_RED, O.getX() + 0, y0, O.getZ() + 5, 1, true);
+				// 橋の下にアーチ
+				w.placeInternal(lvl, null, T("arch_1x4"), LegoColor.DARK_RED, O.getX() + 2, y0, O.getZ() + 2, 1, true);
 				// 橋の上にもスロープ（崩れて飛ぶ）
 				w.placeInternal(lvl, null, T("slope_2x2"), LegoColor.GREEN, x + 3, y0 + 22, z, 2, true);
 				pl.setItemInHand(InteractionHand.MAIN_HAND, LegoApi.PIECES.stack(T("brick_2x4"), LegoColor.RED, 16));
