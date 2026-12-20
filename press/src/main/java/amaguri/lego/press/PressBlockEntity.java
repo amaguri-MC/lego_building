@@ -2,6 +2,8 @@ package amaguri.lego.press;
 
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
@@ -9,7 +11,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -33,6 +37,7 @@ public class PressBlockEntity extends BlockEntity implements ExtendedMenuProvide
 		super.saveAdditional(out);
 		out.putInt("pool", state.pool());
 		out.store("input", ItemStack.OPTIONAL_CODEC, state.getItem(0));
+		out.putString("src", BuiltInRegistries.ITEM.getKey(state.lastSource()).toString());
 	}
 
 	@Override
@@ -40,7 +45,11 @@ public class PressBlockEntity extends BlockEntity implements ExtendedMenuProvide
 		super.loadAdditional(in);
 		ItemStack input = in.read("input", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
 		if (!PressRules.accepts(input)) input = ItemStack.EMPTY; // 想定外の中身は読まない
-		state.loadRaw(input, in.getIntOr("pool", 0));
+		Item src = Items.AIR;
+		Identifier srcId = Identifier.tryParse(in.getStringOr("src", "minecraft:air"));
+		if (srcId != null) src = BuiltInRegistries.ITEM.getOptional(srcId).orElse(Items.AIR);
+		if (src != Items.AIR && !PressRules.accepts(new ItemStack(src))) src = Items.AIR;
+		state.loadRaw(input, in.getIntOr("pool", 0), src);
 	}
 
 	@Override

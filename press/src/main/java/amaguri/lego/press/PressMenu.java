@@ -65,19 +65,24 @@ public class PressMenu extends AbstractContainerMenu {
 		addDataSlots(new ContainerData() {
 			@Override
 			public int get(int i) {
-				return i == 0 ? PressMenu.this.state.pool() : PressMenu.this.state.perBlock();
+				return switch (i) {
+					case 0 -> PressMenu.this.state.pool();
+					case 1 -> PressMenu.this.state.perBlock();
+					default -> PressMenu.this.state.lastSourceId();
+				};
 			}
 
 			@Override
 			public void set(int i, int v) {
 				if (!PressMenu.this.clientSide) return; // サーバーはクライアントから受け取らない
 				if (i == 0) PressMenu.this.state.setPool(v);
-				else PressMenu.this.state.setPerOverride(v);
+				else if (i == 1) PressMenu.this.state.setPerOverride(v);
+				else PressMenu.this.state.setLastSourceId(v);
 			}
 
 			@Override
 			public int getCount() {
-				return 2;
+				return 3;
 			}
 		});
 	}
@@ -89,7 +94,7 @@ public class PressMenu extends AbstractContainerMenu {
 	// ---- 選択の読み出し（サーバー・クライアント共通）----
 
 	public List<LegoColor> candidates() {
-		return PressColors.candidates(state.getItem(INPUT_SLOT));
+		return PressColors.candidates(state.colorSource());
 	}
 
 	public int selectedTypeIndex() {
