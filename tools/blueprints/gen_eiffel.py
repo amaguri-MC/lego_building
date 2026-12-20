@@ -170,6 +170,25 @@ def ring_layer(b, sq, y3, out_faces, in_faces, windows=True, kidx=0, nowin=(), p
             b.vox(x, y3, z)
 
 
+def frame_layer(b, r, y3, step, band):
+    """上の塔の 1 段（外周 r..N-1-r）。角は 2x2 の稜線、band なら外周を一周つなぐ帯、
+    step なら 4 面にスロープを並べて次の段で 1 マス内へ絞る。それ以外の段は面を抜く（透ける窓）。"""
+    W = N - 2 * r
+    sq = (r, r, N - r, N - r)
+    if step:
+        for f in ("-z", "+z", "-x", "+x"):
+            slope_run(b, "slope", f, sq, y3)
+    for x in range(r, N - r):
+        for z in range(r, N - r):
+            ex = min(x - r, N - r - 1 - x)
+            ez = min(z - r, N - r - 1 - z)
+            cw = 1 if W <= 4 else 2          # 角の稜線の太さ（細い所は 1）
+            corner = ex < cw and ez < cw
+            perim = ex == 0 or ez == 0
+            if corner or (perim and (band or step)) or W <= 2:
+                b.vox(x, y3, z)
+
+
 def legs_sq(o, L):
     """4 本の脚の四角（全体の座標）と、外向きの面・内向きの面"""
     out = []
@@ -295,47 +314,66 @@ def build():
     deck(b, 13, o - 1, y3 + 1)
     y3 += 2
     railing(b, o - 1, y3)
-    # ---- 上の塔（1 本の四角い筒）
+    # ---- 上の塔: 4 本の角の稜線（2x2）が寄っていく骨組み。数段おきに水平の帯、段差はスロープで絞る
     k = P2
-    TOP = 72
+    TOP = 71
 
     def up_r(kk):
-        # 幅 8→6→4→2 をなるべく均等な間隔で（四角錐に見えるように）
         if kk >= TOP:
             kk = TOP - 1
-        return 12 if kk < 38 else (13 if kk < 49 else (14 if kk < 61 else 15))
+        return 12 if kk < 38 else (13 if kk < 50 else (14 if kk < 63 else 15))
+    allf = ("-z", "+z", "-x", "+x")
     while k < TOP:
-        r, r2, r3 = up_r(k), up_r(k + 1), up_r(k + 2)
-        sq = (r, r, N - r, N - r)
-        allf = ("-x", "+x", "-z", "+z")
-        outs = allf if r2 == r + 1 else ()
-        ring_layer(b, sq, y3, outs, (), kidx=k, windows=(N - 2 * r) >= 6, nowin=allf if r3 == r2 + 1 else (), period=4, tall=1)
+        r, r2 = up_r(k), up_r(k + 1)
+        step = r2 == r + 1
+        before_step = up_r(k + 2) == r2 + 1
+        band = (k - P2) % (2 if r >= 14 else 3) == 0 or before_step or k == TOP - 1
+        frame_layer(b, r, y3, step, band)
         y3 += 3
         k += 1
-    # ---- 最上部: 小さな展望台（プレート 4x4 → 6x6）と小屋、アンテナ
+    # ---- 最上部の展望台: プレート 4x4 → 6x6（張り出したデッキ）＋手すり
     deck(b, 15, 14, y3, solid=True)
     deck(b, 15, 13, y3 + 1, solid=True)
     y3 += 2
+    railing(b, 13, y3)
+    # 塔屋（窓付きの小部屋 4x4、2 段）
+    frame_layer(b, 14, y3, False, True)
+    for x in range(14, 18):
+        for z in range(14, 18):
+            if (x in (14, 17) or z in (14, 17)) and (x in (14, 17) and z in (14, 17)):
+                b.vox(x, y3 + 3, z)          # 2 段目は角だけ（窓）
+    y3 += 6
+    deck(b, 15, 14, y3, solid=True)          # 塔屋の天井
+    y3 += 1
+    b.add(slope_piece("slope", 4, "-z", 14, 14, y3))   # 塔屋の屋根
+    b.add(slope_piece("slope", 4, "+z", 17, 14, y3))
+    y3 += 3
+    # 灯台部分: 2x2 → 小さな張り出し（4x4 プレート）→ 2x2
     for x in (15, 16):
         for z in (15, 16):
             b.vox(x, y3, z)
     y3 += 3
-    # 小屋の屋根: 2x2 の 4 方向にスロープ
-    b.add(slope_piece("slope", 2, "-z", 14, 15, y3))
-    b.add(slope_piece("slope", 2, "+z", 17, 15, y3))
-    b.add(slope_piece("slope", 2, "-x", 14, 15, y3))
-    b.add(slope_piece("slope", 2, "+x", 17, 15, y3))
+    deck(b, 15, 14, y3, solid=True)
+    y3 += 1
     for x in (15, 16):
         for z in (15, 16):
             b.vox(x, y3, z)
     y3 += 3
-    for x in (15, 16):
-        for z in (15, 16):
-            b.vox(x, y3, z)
+    deck(b, 15, 15, y3, solid=True)          # 2x2 プレート
+    y3 += 1
+    # アンテナ: 1x1 → 途中に 2x2 の小さな鍔 → 1x1（先は light_gray → white）
+    b.vox(15, y3, 15)
+    b.vox(15, y3 + 3, 15)
+    y3 += 6
+    b.add(["plate_2x2", BR, 15, y3, 15, 0])
+    y3 += 1
+    b.vox(15, y3, 15)
     y3 += 3
-    while y3 + 3 <= 90 * 3:
-        b.vox(15, y3, 15, 3, "light_gray")   # アンテナ
+    for c in ("light_gray", "light_gray", "light_gray"):
+        b.vox(15, y3, 15, 3, c)
         y3 += 3
+    b.vox(15, y3, 15, 1, "white")
+    y3 += 1
     return b
 
 
