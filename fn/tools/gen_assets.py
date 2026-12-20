@@ -202,14 +202,6 @@ def plain(base, rel, noise=0.0):
     t.save(rel)
 
 def bed_textures():
-    plain(BROWN, 'block/lego_bed_frame')
-    plain(WHITE, 'block/lego_bed_sheet')
-    plain(RED, 'block/lego_bed_blanket')
-    p = Tex(fill=WHITE)
-    for y in range(16):
-        for x in range(16):
-            p.px(x, y, mul(WHITE, 0.95) if (x + y) % 7 == 0 else WHITE)
-    p.save('block/lego_bed_pillow')
     # アイテムの絵
     it = Tex()
     it.rect(1, 9, 14, 11, BROWN)
@@ -279,6 +271,35 @@ def torch_textures():
     it.rect(7, 3, 8, 5, ORANGE); it.px(7, 2, YELLOW); it.px(8, 2, YELLOW); it.px(8, 1, lit(YELLOW, 0.5))
     it.px(7, 5, mul(ORANGE, 0.85))
     it.save('item/lego_torch')
+
+def rim_tex(base, w, h):
+    """w×h の面に貼る絵: チェスト等の lego_face と同じ 1px の縁（隣の色を暗く）。短い辺（4px 未満）には縁を付けない。"""
+    t = Tex(fill=base)
+    e = mul(base, 0.72)
+    if w >= 4:
+        for y in range(h): t.px(0, y, e); t.px(w - 1, y, e)
+    if h >= 4:
+        for x in range(w): t.px(x, 0, e); t.px(x, h - 1, e)
+    if w >= 6 and h >= 6:
+        for i in range(1, w - 1): t.px(i, 1, lit(base, 0.16))
+        for i in range(1, h - 1): t.px(1, i, lit(base, 0.16))
+    if w >= 4 and h >= 4:
+        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]: t.px(x, y, mul(base, 0.6))
+    return t
+
+def rimify(e, mat, base, tx):
+    """要素の各面に、面の大きさちょうどの縁つきの絵を貼る（どの面も縁の太さが 1px で揃う）。"""
+    (x0, y0, z0), (x1, y1, z1) = e["from"], e["to"]
+    for d, f in e["faces"].items():
+        if d in ('north', 'south'): w, h = x1 - x0, y1 - y0
+        elif d in ('east', 'west'): w, h = z1 - z0, y1 - y0
+        else: w, h = x1 - x0, z1 - z0
+        w, h = max(1, int(round(w))), max(1, int(round(h)))
+        name = f"lego_bed_{mat}_{w}x{h}"
+        rim_tex(base, w, h).save('block/' + name)
+        tx[name] = "legobuild:block/" + name
+        f["texture"] = "#" + name
+        f["uv"] = [0, 0, w, h]
 
 # ---------------- モデル ----------------
 
@@ -374,25 +395,29 @@ def gen_models():
     bstate('lego_furnace', {"variants": v})
     item_def('lego_furnace', 'legobuild:block/lego_furnace')
     # ベッド（北向き = 頭が北。頭の側は z=0 が枕元、足の側は z=16 が足元）
-    tx = {"particle": "legobuild:block/lego_bed_blanket", "frame": "legobuild:block/lego_bed_frame",
-          "sheet": "legobuild:block/lego_bed_sheet", "blanket": "legobuild:block/lego_bed_blanket",
-          "pillow": "legobuild:block/lego_bed_pillow"}
+    mats = {"frame": BROWN, "sheet": WHITE, "blanket": RED, "pillow": WHITE}
     head = [
-        el([0, 0, 0], [16, 4, 16], "#frame", faces=['north', 'south', 'east', 'west', 'up', 'down']),
-        el([0, 4, 0], [16, 13, 2], "#frame"),
-        el([1, 4, 2], [15, 7, 16], "#sheet"),
-        el([3, 7, 3], [13, 9, 7], "#pillow"),
-        el([0.5, 4.5, 8], [15.5, 8, 16], "#blanket"),
+        ("frame", el([0, 0, 0], [16, 4, 16], "#x", faces=['north', 'south', 'east', 'west', 'up', 'down'])),
+        ("frame", el([0, 4, 0], [16, 13, 2], "#x")),
+        ("sheet", el([1, 4, 2], [15, 7, 16], "#x")),
+        ("pillow", el([3, 7, 3], [13, 9, 7], "#x")),
+        ("blanket", el([0.5, 4.5, 8], [15.5, 8, 16], "#x")),
     ]
     foot = [
-        el([0, 0, 0], [16, 4, 16], "#frame", faces=['north', 'south', 'east', 'west', 'up', 'down']),
-        el([0, 4, 14], [16, 9, 16], "#frame"),
-        el([1, 4, 0], [15, 7, 14], "#sheet"),
-        el([0.5, 4.5, 0], [15.5, 8, 14], "#blanket"),
+        ("frame", el([0, 0, 0], [16, 4, 16], "#x", faces=['north', 'south', 'east', 'west', 'up', 'down'])),
+        ("frame", el([0, 4, 14], [16, 9, 16], "#x")),
+        ("sheet", el([1, 4, 0], [15, 7, 14], "#x")),
+        ("blanket", el([0.5, 4.5, 0], [15.5, 8, 14], "#x")),
     ]
     # 頭と足の間は見えないので面を消す
-    head[4]["faces"].pop("south"); head[2]["faces"].pop("south")
-    foot[3]["faces"].pop("north"); foot[2]["faces"].pop("north")
+    head[4][1]["faces"].pop("south"); head[2][1]["faces"].pop("south")
+    foot[3][1]["faces"].pop("north"); foot[2][1]["faces"].pop("north")
+    tx = {"particle": "legobuild:block/lego_bed_blanket_15x14"}
+    for part in (head, foot):
+        for mat, e in part:
+            rimify(e, mat, mats[mat], tx)
+    head = [e for _, e in head]
+    foot = [e for _, e in foot]
     model('block/lego_bed_head', {"parent": "minecraft:block/block", "textures": tx, "elements": head})
     model('block/lego_bed_foot', {"parent": "minecraft:block/block", "textures": tx, "elements": foot})
     v = {}

@@ -13,7 +13,6 @@ import zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "client", "resources", "assets", "legobuild")
 SIZES = [(1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 2), (2, 3), (2, 4), (2, 6)]
 STUD_H = 0.17  # ポッチの高さ（ポッチ間隔に対して）
-STUD_W = 0.47  # ポッチの四角の一辺（45° 回したものと重ねて八角形ふうにする）
 GREEN = (0x23, 0x78, 0x41)
 
 
@@ -65,20 +64,23 @@ def faces(tint, uv_full=True):
     return f
 
 
-def stud_elements(cx, cz, y, s, tint, tex_uv_full=False):
-    """ポッチ 1 個 = 四角 + 45° 回した四角。"""
-    w = STUD_W * s / 2
+def stud_elements(cx, cz, y, s, tint, tex_uv_full=False, strips=8):
+    """ポッチ 1 個 = lego_cell と同じ円柱（半径 0.3・高さ 0.17）を、重ならない細い箱を並べて近似する（基礎板と同じ作り）。"""
+    rad = 0.3 * s
     h = STUD_H * s
     out = []
-    for rot in (0, 45):
-        e = {
-            "from": [r(cx - w), r(y), r(cz - w)],
-            "to": [r(cx + w), r(y + h), r(cz + w)],
-            "faces": faces(tint, tex_uv_full),
-        }
-        if rot:
-            e["rotation"] = {"origin": [r(cx), r(y), r(cz)], "axis": "y", "angle": 45}
-        out.append(e)
+    for i in range(strips):
+        za = -rad + 2 * rad * i / strips
+        zb = -rad + 2 * rad * (i + 1) / strips
+        zm = (za + zb) / 2
+        hw = math.sqrt(max(0.0, rad * rad - zm * zm))
+        fs = {}
+        for d in ("north", "south", "east", "west", "up"):
+            face = {"texture": "#all", "uv": [0, 0, 16, 16] if tex_uv_full else [5, 5, 11, 11]}
+            if tint:
+                face["tintindex"] = 0
+            fs[d] = face
+        out.append({"from": [r(cx - hw), r(y), r(cz + za)], "to": [r(cx + hw), r(y + h), r(cz + zb)], "faces": fs})
     return out
 
 

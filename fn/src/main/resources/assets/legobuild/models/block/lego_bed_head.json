@@ -1,11 +1,24 @@
 {
  "parent": "minecraft:block/block",
  "textures": {
-  "particle": "legobuild:block/lego_bed_blanket",
-  "frame": "legobuild:block/lego_bed_frame",
-  "sheet": "legobuild:block/lego_bed_sheet",
-  "blanket": "legobuild:block/lego_bed_blanket",
-  "pillow": "legobuild:block/lego_bed_pillow"
+  "particle": "legobuild:block/lego_bed_blanket_15x14",
+  "lego_bed_frame_16x4": "legobuild:block/lego_bed_frame_16x4",
+  "lego_bed_frame_16x16": "legobuild:block/lego_bed_frame_16x16",
+  "lego_bed_frame_16x9": "legobuild:block/lego_bed_frame_16x9",
+  "lego_bed_frame_2x9": "legobuild:block/lego_bed_frame_2x9",
+  "lego_bed_frame_16x2": "legobuild:block/lego_bed_frame_16x2",
+  "lego_bed_sheet_14x3": "legobuild:block/lego_bed_sheet_14x3",
+  "lego_bed_sheet_14x14": "legobuild:block/lego_bed_sheet_14x14",
+  "lego_bed_pillow_10x2": "legobuild:block/lego_bed_pillow_10x2",
+  "lego_bed_pillow_4x2": "legobuild:block/lego_bed_pillow_4x2",
+  "lego_bed_pillow_10x4": "legobuild:block/lego_bed_pillow_10x4",
+  "lego_bed_blanket_15x4": "legobuild:block/lego_bed_blanket_15x4",
+  "lego_bed_blanket_8x4": "legobuild:block/lego_bed_blanket_8x4",
+  "lego_bed_blanket_15x8": "legobuild:block/lego_bed_blanket_15x8",
+  "lego_bed_frame_16x5": "legobuild:block/lego_bed_frame_16x5",
+  "lego_bed_frame_2x5": "legobuild:block/lego_bed_frame_2x5",
+  "lego_bed_blanket_14x4": "legobuild:block/lego_bed_blanket_14x4",
+  "lego_bed_blanket_15x14": "legobuild:block/lego_bed_blanket_15x14"
  },
  "elements": [
   {
@@ -23,38 +36,38 @@
     "north": {
      "uv": [
       0,
-      12,
+      0,
       16,
-      16
+      4
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x4"
     },
     "south": {
      "uv": [
       0,
-      12,
+      0,
       16,
-      16
+      4
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x4"
     },
     "east": {
      "uv": [
       0,
-      12,
+      0,
       16,
-      16
+      4
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x4"
     },
     "west": {
      "uv": [
       0,
-      12,
+      0,
       16,
-      16
+      4
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x4"
     },
     "up": {
      "uv": [
@@ -63,7 +76,7 @@
       16,
       16
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x16"
     },
     "down": {
      "uv": [
@@ -72,7 +85,7 @@
       16,
       16
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x16"
     }
    }
   },
@@ -91,38 +104,38 @@
     "north": {
      "uv": [
       0,
-      3,
+      0,
       16,
-      12
+      9
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x9"
     },
     "south": {
      "uv": [
       0,
-      3,
+      0,
       16,
-      12
+      9
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x9"
     },
     "east": {
      "uv": [
       0,
-      3,
+      0,
       2,
-      12
+      9
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_2x9"
     },
     "west": {
      "uv": [
       0,
-      3,
+      0,
       2,
-      12
+      9
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_2x9"
     },
     "up": {
      "uv": [
@@ -131,7 +144,7 @@
       16,
       2
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x2"
     },
     "down": {
      "uv": [
@@ -140,7 +153,7 @@
       16,
       2
      ],
-     "texture": "#frame"
+     "texture": "#lego_bed_frame_16x2"
     }
    }
   },
@@ -158,48 +171,48 @@
    "faces": {
     "north": {
      "uv": [
-      1,
-      9,
-      15,
-      12
+      0,
+      0,
+      14,
+      3
      ],
-     "texture": "#sheet"
+     "texture": "#lego_bed_sheet_14x3"
     },
     "east": {
      "uv": [
-      2,
-      9,
-      16,
-      12
+      0,
+      0,
+      14,
+      3
      ],
-     "texture": "#sheet"
+     "texture": "#lego_bed_sheet_14x3"
     },
     "west": {
      "uv": [
-      2,
-      9,
-      16,
-      12
+      0,
+      0,
+      14,
+      3
      ],
-     "texture": "#sheet"
+     "texture": "#lego_bed_sheet_14x3"
     },
     "up": {
      "uv": [
-      1,
-      2,
-      15,
-      16
+      0,
+      0,
+      14,
+      14
      ],
-     "texture": "#sheet"
+     "texture": "#lego_bed_sheet_14x14"
     },
     "down": {
      "uv": [
-      1,
-      2,
-      15,
-      16
+      0,
+      0,
+      14,
+      14
      ],
-     "texture": "#sheet"
+     "texture": "#lego_bed_sheet_14x14"
     }
    }
   },
@@ -217,57 +230,57 @@
    "faces": {
     "north": {
      "uv": [
-      3,
-      7,
-      13,
-      9
+      0,
+      0,
+      10,
+      2
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_10x2"
     },
     "south": {
      "uv": [
-      3,
-      7,
-      13,
-      9
+      0,
+      0,
+      10,
+      2
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_10x2"
     },
     "east": {
      "uv": [
-      3,
-      7,
-      7,
-      9
+      0,
+      0,
+      4,
+      2
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_4x2"
     },
     "west": {
      "uv": [
-      3,
-      7,
-      7,
-      9
+      0,
+      0,
+      4,
+      2
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_4x2"
     },
     "up": {
      "uv": [
-      3,
-      3,
-      13,
-      7
+      0,
+      0,
+      10,
+      4
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_10x4"
     },
     "down": {
      "uv": [
-      3,
-      3,
-      13,
-      7
+      0,
+      0,
+      10,
+      4
      ],
-     "texture": "#pillow"
+     "texture": "#lego_bed_pillow_10x4"
     }
    }
   },
@@ -285,48 +298,48 @@
    "faces": {
     "north": {
      "uv": [
-      0.5,
-      8,
-      15.5,
-      11.5
+      0,
+      0,
+      15,
+      4
      ],
-     "texture": "#blanket"
+     "texture": "#lego_bed_blanket_15x4"
     },
     "east": {
      "uv": [
+      0,
+      0,
       8,
-      8,
-      16,
-      11.5
+      4
      ],
-     "texture": "#blanket"
+     "texture": "#lego_bed_blanket_8x4"
     },
     "west": {
      "uv": [
+      0,
+      0,
       8,
-      8,
-      16,
-      11.5
+      4
      ],
-     "texture": "#blanket"
+     "texture": "#lego_bed_blanket_8x4"
     },
     "up": {
      "uv": [
-      0.5,
-      8,
-      15.5,
-      16
+      0,
+      0,
+      15,
+      8
      ],
-     "texture": "#blanket"
+     "texture": "#lego_bed_blanket_15x8"
     },
     "down": {
      "uv": [
-      0.5,
-      8,
-      15.5,
-      16
+      0,
+      0,
+      15,
+      8
      ],
-     "texture": "#blanket"
+     "texture": "#lego_bed_blanket_15x8"
     }
    }
   }

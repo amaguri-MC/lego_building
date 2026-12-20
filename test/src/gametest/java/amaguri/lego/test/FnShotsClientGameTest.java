@@ -53,23 +53,32 @@ public class FnShotsClientGameTest implements FabricClientGameTest {
 				BlockPos f = pl.blockPosition();
 				// 他のテストの仮の描画（world のテストが残す箱）と重ならないよう、スポーンから離す
 				BlockPos O = new BlockPos(f.getX() + 60, f.getY() - 1, f.getZ() - 12);
-				for (int dx = 0; dx < 13; dx++) for (int dz = 0; dz < 4; dz++) LegoApi.WORLD.placeBaseplate(lv, O.offset(dx, 0, dz));
+				for (int dx = 0; dx < 15; dx++) for (int dz = 0; dz < 4; dz++) LegoApi.WORLD.placeBaseplate(lv, O.offset(dx, 0, dz));
 				BlockPos r = O.offset(0, 1, 1);
-				set(lv, r.offset(1, 0, 0), FnBlocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.SOUTH));
-				set(lv, r.offset(3, 0, 0), FnBlocks.CRAFTING_TABLE.defaultBlockState());
-				set(lv, r.offset(5, 0, 0), FnBlocks.FURNACE.defaultBlockState().setValue(LegoFurnaceBlock.FACING, Direction.SOUTH).setValue(LegoFurnaceBlock.LIT, true));
+				set(lv, r.offset(1, 0, 1), FnBlocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.SOUTH));
+				set(lv, r.offset(3, 0, 1), FnBlocks.CRAFTING_TABLE.defaultBlockState());
+				set(lv, r.offset(5, 0, 1), FnBlocks.FURNACE.defaultBlockState().setValue(LegoFurnaceBlock.FACING, Direction.SOUTH).setValue(LegoFurnaceBlock.LIT, true));
 				bed(lv, r.offset(7, 0, 1), Direction.NORTH);
 				door(lv, r.offset(9, 0, 1), Direction.NORTH, false);
 				set(lv, r.offset(11, 0, 1), FnBlocks.TORCH.defaultBlockState());
-				// チェストの上にレゴ（ポッチでつながる）
-				LegoApi.WORLD.place(lv, null, T("plate_1x1"), LegoColor.YELLOW, r.getX() + 1, (r.getY() + 1) * 3, r.getZ(), 0);
+				// 比べる用の 1x1 のレゴブロック（同じ列の右端）
+				LegoApi.WORLD.place(lv, null, T("brick_1x1"), LegoColor.RED, r.getX() + 13, r.getY() * 3, r.getZ() + 1, 0);
 				return new int[] {O.getX(), O.getY(), O.getZ()};
 			});
 			int ox = o[0], oy = o[1], oz = o[2];
 			ctx.getInput().pressKey(opt -> opt.keyToggleGui); // F1: 手と HUD を隠す
-			look(sp, ox + 6.5, oy + 3.6, oz + 7.5, ox + 6.5, oy + 1.2, oz + 1.5);
+			look(sp, ox + 7.5, oy + 3.6, oz + 8.5, ox + 7.5, oy + 1.2, oz + 2.5);
 			settle(ctx, sp);
 			shot(ctx, "fn_1_lineup");
+			// 外形が揃っているか: 真横から遠くの望遠（正射影に近い）と、斜め
+			ctx.runOnClient(mc -> mc.options.fov().set(30));
+			look(sp, ox + 7.5, oy + 1.55, oz + 34.5, ox + 7.5, oy + 1.55, oz + 2.5);
+			settle(ctx, sp);
+			shot(ctx, "fn_1_lineup_side");
+			look(sp, ox + 22.5, oy + 6.5, oz + 20.5, ox + 7.5, oy + 1.2, oz + 2.5);
+			settle(ctx, sp);
+			shot(ctx, "fn_1_lineup_diag");
+			ctx.runOnClient(mc -> mc.options.fov().set(70));
 			look(sp, ox + 3.5, oy + 2.6, oz + 4.5, ox + 3.5, oy + 1.4, oz + 1.5);
 			settle(ctx, sp);
 			shot(ctx, "fn_1_lineup_close");
