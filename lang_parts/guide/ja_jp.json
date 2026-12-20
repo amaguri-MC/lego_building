@@ -62,5 +62,6 @@
  "legobuild.guide.hud.scope.2": "表示: 全部（G）",
  "legobuild.guide.hud.scope.3": "表示: なし（G）",
  "legobuild.guide.hud.color.normal": "色: ふつう（V）",
- "legobuild.guide.hud.color.vivid": "色: くっきり（V）"
+ "legobuild.guide.hud.color.vivid": "色: くっきり（V）",
+ "legobuild.guide.type_mismatch": "種類がちがう：%s（%s）が必要　※しゃがむと自由に置ける"
 }

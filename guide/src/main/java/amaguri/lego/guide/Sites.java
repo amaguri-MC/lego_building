@@ -310,7 +310,16 @@ public final class Sites {
 	static Component verdict(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit) {
 		Site s = site(player.level());
 		if (s == null || s.phase != Site.PHASE_GUIDE) return null;
-		return verdict(s, aimed(player, type, hit), type, color, inSite(s, hit));
+		int a = aimed(player, type, hit);
+		if (a < 0 && !player.isShiftKeyDown()) {
+			// 種類のちがう部品のガイドを狙っている → 何も起きないと分かりにくいので理由を出す（しゃがむと無視して自由に置ける）
+			int any = aimed(player, null, hit);
+			if (any >= 0 && !s.isDone(any)) {
+				Piece g = s.pieces.get(any);
+				return Component.translatable("legobuild.guide.type_mismatch", Names.type(g.type()), Names.color(g.color()));
+			}
+		}
+		return verdict(s, a, type, color, inSite(s, hit));
 	}
 
 	static final class Api implements LegoApi.Guide {
