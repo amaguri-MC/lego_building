@@ -1,272 +1,355 @@
-"""エッフェル塔の設計図を作る（決定的）。
+"""エッフェル塔の設計図を作る（決定的）。LEGO Architecture 風に高く細く。
 
-骨組み（トラス）で組む:
-- 脚・塔は「区間」を積み重ねる。区間 = 四隅の柱（1x1 の積み重ね）＋各面の斜めの筋かい（1xN を 1 段ずつずらす）。
-  区間の上に薄い枠（プレート）を置き、次の区間は 1〜2 マス内側へずらして載せる → 上に行くほど細くなる。
-- 第1展望台の下の 4 面にアーチ（プレートで段々に弧を描く）。
-- 展望台の床はプレート 2 枚（2 枚目が外へ 1 マス張り出す）＋手すり。
-- 第2展望台より上は、柱 4 本＋X 筋かいの四角錐の骨組みが段ごとに細くなり、最上部の展望台・小屋・アンテナへ。
-座標: 32x32、中心はマス 15 と 16 の間。「象限座標」(a, b) は左手前の 1/4 で、4 隅へ鏡写しにする。
+形:
+- 外形の半幅 R(y) = 1.1 + 14.9*exp(-y/21)（y はブロックの高さ）。下が大きく広がり、上で寄る反った曲線。
+- 脚 4 本は 1 マス厚の四角い筒（面に市松の窓＝格子）。段ごとに外形が 1 マス内へ寄るとき、
+  外側の面は「スロープ」、内側の面は「逆スロープ」で段差を消す（反った曲線がなめらかに見える）。
+- 第1展望台の下の 4 面: 脚の内側から逆スロープで持ち送り、真ん中に arch_1x6x2 → 大きな弧。
+- 展望台の床はプレート 2 枚（2 枚目が外へ 1 張り出し）＋手すり。
+- 第2展望台より上は 1 本の四角い筒（窓つき）。幅 8→6→4→2 へ、段差はスロープで消す。
+- 最上部は小さな展望台（6x6）と細いアンテナ。
+座標: 32x32、中心はマス 15 と 16 の間。
 """
 import math
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import Voxels, pack, order, write_json, size_of  # noqa: E402
+from lib import Voxels, pack, order, write_json, size_of, cells, piece_box  # noqa: E402
 
 N = 32
-H3 = 66 * 3
+H3 = 96 * 3
 BR = "brown"
 
 
-class Tower:
+def R(y):
+    return 1.1 + 14.9 * math.exp(-y / 21.0)
+
+
+def outer_row(y):
+    """象限での外側の行（0..15）"""
+    return int(round(16 - R(y)))
+
+
+class B:
+    """ボクセル（あとで詰める）と、先に決める部品（スロープ・アーチ）を持つ"""
+
     def __init__(self):
         self.v = Voxels(N, H3, N)
+        self.fixed = []
+        self.claimed = np.zeros((N, H3, N), dtype=bool)
+        self.studs = set()
 
-    def put(self, x, y3, z, h=1, color=BR):
-        self.v.set(x, y3, z, color, h)
+    def free(self, x, y3, z, h=3):
+        return 0 <= x < N and 0 <= z < N and not self.claimed[x, y3:y3 + h, z].any() \
+            and (self.v.g[x, y3:y3 + h, z] < 0).all()
 
-    def putq(self, a, b, y3, h=1, color=BR):
-        """象限座標 (a, b) を 4 隅へ鏡写しで置く"""
-        for x in (a, N - 1 - a):
-            for z in (b, N - 1 - b):
-                self.put(x, y3, z, h, color)
+    def add(self, p):
+        """固定の部品を置く（足あとの箱が空いていなければ置かない）。空洞も他に使わせない。"""
+        bx, by, bz, sx, h, sz = piece_box(p)
+        if bx < 0 or bz < 0 or bx + sx > N or bz + sz > N:
+            return False
+        if self.claimed[bx:bx + sx, by:by + h, bz:bz + sz].any() or (self.v.g[bx:bx + sx, by:by + h, bz:bz + sz] >= 0).any():
+            return False
+        self.fixed.append(p)
+        self.claimed[bx:bx + sx, by:by + h, bz:bz + sz] = True
+        for (x, z) in cells(p)[2]:
+            self.studs.add((x, by + h, z))
+        return True
 
-    def putq8(self, a, b, y3, h=1, color=BR):
-        """さらに対角線でも鏡写し（4 面とも同じ形）"""
-        self.putq(a, b, y3, h, color)
-        self.putq(b, a, y3, h, color)
+    def supported(self, x, y3, z):
+        return y3 == 0 or (self.v.g[x, y3 - 1, z] >= 0) or (x, y3, z) in self.studs
+
+    def vox(self, x, y3, z, h=3, color=BR):
+        if 0 <= x < N and 0 <= z < N and not self.claimed[x, y3:y3 + h, z].any():
+            self.v.set(x, y3, z, color, h)
 
 
-def segs(L, Hs):
-    """長さ L の面を Hs 段で斜めに渡る筋かい。段 j で覆う u の区間 [a, b]（上下で 1 マス以上重なる）"""
+def slope_piece(kind, n, low_dir, line, start, y3, color=BR):
+    """low_dir の向きに低い（逆スロープなら張り出す）辺を向けた n 幅のスロープ。
+    line: 低い側（v=0）の列/行の座標、start: 並ぶ向きの始まり。"""
+    tid = f"{kind}_{n}x2"
+    if low_dir == "-z":
+        return [tid, color, start, y3, line, 0]
+    if low_dir == "+z":
+        return [tid, color, start, y3, line - 1, 2]
+    if low_dir == "-x":
+        return [tid, color, line, y3, start, 3]
+    return [tid, color, line - 1, y3, start, 1]
+
+
+def face_cells(sq, face):
+    """四角 sq=(x0,z0,x1,z1) の面 face の (行の座標, 並び方向の範囲, 内向きの差)"""
+    x0, z0, x1, z1 = sq
+    if face == "-z":
+        return z0, range(x0, x1), 1
+    if face == "+z":
+        return z1 - 1, range(x0, x1), -1
+    if face == "-x":
+        return x0, range(z0, z1), 1
+    return x1 - 1, range(z0, z1), -1
+
+
+def cell_of(face, line, u):
+    return (u, line) if face in ("-z", "+z") else (line, u)
+
+
+def slope_run(b, kind, face, sq, y3, win=None):
+    """面に沿ってスロープ（2 列）を並べる（4・2・1 幅を組み合わせる）。
+    win=(kidx, period) なら、面の窓の位置（角を除く）は空けて格子にする。"""
+    line, rng, inward = face_cells(sq, face)
+    us = list(rng)
+    if win is not None and len(us) >= 5:
+        kk, per = win
+        us = [u for i_, u in enumerate(us) if not (1 < i_ < len(us) - 2 and (i_ + kk // 2) % per == 0)]
+    i = 0
+    while i < len(us):
+        ok = []
+        j = i
+        while j < len(us):
+            c0 = cell_of(face, line, us[j])
+            c1 = cell_of(face, line + inward, us[j])
+            if not b.free(c0[0], y3, c0[1]) or not b.free(c1[0], y3, c1[1]):
+                break
+            if ok and us[j] != ok[-1] + 1:
+                break
+            ok.append(us[j])
+            j += 1
+        def sup_ok(k0, n, ok=ok):
+            # 下に支え: スロープは 2 列のどれか、逆スロープは内側の列（v=1）のどれか
+            for t in range(n):
+                c0 = cell_of(face, line, ok[k0 + t])
+                c1 = cell_of(face, line + inward, ok[k0 + t])
+                if b.supported(c1[0], y3, c1[1]) or (kind == "slope" and b.supported(c0[0], y3, c0[1])):
+                    return True
+            return False
+        def tiling(seq):
+            out, k = [], 0
+            while k < len(seq):
+                for n in (4, 2, 1):
+                    if len(seq) - k >= n and sup_ok(k, n, seq):
+                        out.append((min(seq[k], seq[k + n - 1]), n))
+                        break
+                else:
+                    n = 1
+                k += n
+            return out
+        t1 = tiling(ok)
+        t2 = tiling(ok[::-1])
+        best = t1 if sum(n for _, n in t1) >= sum(n for _, n in t2) else t2
+        for (st, n) in best:
+            b.add(slope_piece(kind, n, face, line, st, y3))
+        i = j + 1 if j == i else j
+
+
+def ring_layer(b, sq, y3, out_faces, in_faces, windows=True, kidx=0, nowin=(), period=3, tall=2):
+    """1 マス厚の四角い筒の 1 段。out_faces はスロープ、in_faces は逆スロープで段差を消す。"""
+    x0, z0, x1, z1 = sq
+    for f in sorted(out_faces, key=lambda f: f[1], reverse=True):    # z の面を先に
+        slope_run(b, "slope", f, sq, y3, win=(kidx // tall * 2, period) if windows else None)
+    for f in sorted(in_faces, key=lambda f: f[1], reverse=True):
+        slope_run(b, "slope_inv", f, sq, y3)
+    W, D = x1 - x0, z1 - z0
+    for x in range(x0, x1):
+        for z in range(z0, z1):
+            if not (x in (x0, x1 - 1) or z in (z0, z1 - 1)):
+                continue
+            if windows and min(W, D) >= 4:
+                # 面の上の位置 u（角は除く）で市松の窓
+                if z in (z0, z1 - 1) and x0 < x < x1 - 1:
+                    u, face, ln = x - x0, ("-z" if z == z0 else "+z"), W
+                elif x in (x0, x1 - 1) and z0 < z < z1 - 1:
+                    u, face, ln = z - z0, ("-x" if x == x0 else "+x"), D
+                else:
+                    u, face, ln = None, None, 0
+                if u is not None and face not in out_faces and face not in in_faces and face not in nowin:
+                    if (u + kidx // tall) % period == 0 and 1 <= u <= ln - 2 and (tall == 2 or kidx % 2 == 0):
+                        continue
+            b.vox(x, y3, z)
+
+
+def legs_sq(o, L):
+    """4 本の脚の四角（全体の座標）と、外向きの面・内向きの面"""
     out = []
-    for j in range(Hs):
-        a = math.floor(j * (L - 1) / Hs)
-        b = math.ceil((j + 1) * (L - 1) / Hs)
-        out.append((a, min(b, L - 1)))
+    for sx in (0, 1):
+        for sz in (0, 1):
+            x0 = o if sx == 0 else N - o - L
+            z0 = o if sz == 0 else N - o - L
+            outs = ("-x" if sx == 0 else "+x", "-z" if sz == 0 else "+z")
+            ins = ("+x" if sx == 0 else "-x", "+z" if sz == 0 else "-z")
+            out.append(((x0, z0, x0 + L, z0 + L), outs, ins))
     return out
 
 
-def leg_section(t, o, L, y3, Hs, flip=False):
-    """象限の脚 1 区間（正方形 [o, o+L)^2）。柱 4 本＋4 面に斜めの筋かい 1 本（区間ごとに向きを変える＝ジグザグ）。"""
-    sg = segs(L, Hs)
-    for j in range(Hs):
-        y = y3 + 3 * j
-        for (a, b) in ((o, o), (o + L - 1, o), (o, o + L - 1), (o + L - 1, o + L - 1)):
-            t.putq(a, b, y, 3)
-        a0, b0 = sg[j]
-        for u in range(a0, b0 + 1):
-            uu = (L - 1 - u) if flip else u
-            vv = u if flip else (L - 1 - u)
-            t.putq(o + uu, o, y, 3)              # 外側の面（Z 側）
-            t.putq(o, o + uu, y, 3)              # 外側の面（X 側）
-            t.putq(o + vv, o + L - 1, y, 3)      # 内側の面
-            t.putq(o + L - 1, o + vv, y, 3)
-    return y3 + 3 * Hs
+def deck(b, rin, rout, y3, h=1, color=BR, solid=False):
+    """象限で外の行 rout から内の行 rin までの四角い帯（solid なら中まで）"""
+    for x in range(N):
+        for z in range(N):
+            m = min(min(x, N - 1 - x), min(z, N - 1 - z))
+            if m >= rout and (solid or m <= rin):
+                b.vox(x, y3, z, h, color)
 
 
-def frame_union(t, sq1, sq2, y3):
-    """2 つの正方形（象限）を覆う枠プレート"""
-    for (o, L) in (sq1, sq2):
-        for a in range(o, o + L):
-            for b in range(o, o + L):
-                t.putq(a, b, y3, 1)
+def railing(b, row, y3):
+    for x in range(N):
+        for z in range(N):
+            a, c = min(x, N - 1 - x), min(z, N - 1 - z)
+            if min(a, c) == row:
+                along = max(a, c)
+                if (along - row) % 2 == 0 or along == 15:
+                    b.vox(x, y3, z, 3)
+                b.vox(x, y3 + 3, z, 1)
 
 
-def tower_section(t, r, y3, Hs, flip=False):
-    """四角錐の塔 1 区間: 外周 r..N-1-r、柱 4 本＋4 面に斜めの筋かい（面の半分ずつ V 字、区間ごとに上下反転）"""
-    W = N - 2 * r
-    half = W // 2
-    sg = segs(half, Hs)
-    for j in range(Hs):
-        y = y3 + 3 * j
-        a0, b0 = sg[Hs - 1 - j] if flip else sg[j]
-        cells = {0, W - 1}
-        for u in range(a0, b0 + 1):
-            cells.add(u)
-            cells.add(W - 1 - u)
-        for u in cells:
-            for (x, z) in ((r + u, r), (r + u, N - 1 - r), (r, r + u), (N - 1 - r, r + u)):
-                t.put(x, y, z, 3)
-    return y3 + 3 * Hs
-
-
-def ring(t, rin, rout, y3, h=1, color=BR):
-    """象限で min(a,b) が [rout, rin] の帯（rout が外側の行）"""
-    for a in range(0, 16):
-        for b in range(0, 16):
-            m = min(a, b)
-            if rout <= m <= rin:
-                t.putq(a, b, y3, h, color)
-
-
-def railing(t, row, y3, color=BR):
-    """行 row の外周に 1x1 の柱（1 マスおき）と上の横木（プレート）"""
-    for a in range(row, 16):
-        if (a - row) % 2 == 0 or a == 15:
-            t.putq8(a, row, y3, 3, color)
-        t.putq8(a, row, y3 + 3, 1, color)
-    return y3 + 4
-
-
-def posts_u(L, par=0):
-    """面の上で柱を立てる位置: 両端＋1 マスおき。区間ごとに par を変えて穴を市松にずらす（斜めの格子に見える）"""
-    us = {0, L - 1}
-    for u in range(1, L - 1):
-        if u % 3 == par and L - 1 - u >= 2 and u >= 2:
-            us.add(u)
-    if L >= 6 and len(us) == 2:
-        us.add(L // 2)
-    return us
-
-
-def leg_posts(t, o, L, y3, Hs, par=0):
-    """象限の脚 1 区間: 正方形 [o, o+L)^2 の外周に柱（1x1 の積み重ね）だけ。間は抜く。"""
-    for j in range(Hs):
-        for u in posts_u(L, par):
-            for (a, b) in ((o + u, o), (o, o + u), (o + u, o + L - 1), (o + L - 1, o + u)):
-                t.putq(a, b, y3 + 3 * j, 3)
-    return y3 + 3 * Hs
-
-
-def leg_ring(t, sqs, y3):
-    """正方形たちを覆う枠のプレート（どちらの正方形でも内側 1 マス以上のマスは抜く）"""
-    for a in range(0, 16):
-        for b in range(0, 16):
-            inn = all(o < a < o + L - 1 and o < b < o + L - 1 for (o, L) in sqs)
-            if not inn and any(o <= a < o + L and o <= b < o + L for (o, L) in sqs):
-                t.putq(a, b, y3, 1)
-
-
-def leg_ring2(t, old, new, y3):
-    """ずらす枠は 2 枚: 1 枚目は古い正方形の外周（柱どうしを結ぶ）、2 枚目で新しい正方形へ広げる。返り値: 次の y3"""
-    if old == new:
-        leg_ring(t, [old], y3)
-        return y3 + 1
-    leg_ring(t, [old], y3)
-    leg_ring(t, [old, new], y3 + 1)
-    if abs(new[0] - old[0]) >= 2:
-        leg_ring(t, [old, new], y3 + 2)   # 2 マスずらすときは 3 枚で結ぶ
-        return y3 + 3
-    return y3 + 2
-
-
-def tower_posts(t, r, y3, Hs, par=0):
-    W = N - 2 * r
-    for j in range(Hs):
-        for u in posts_u(W, par):
-            for (x, z) in ((r + u, r), (r + u, N - 1 - r), (r, r + u), (N - 1 - r, r + u)):
-                t.put(x, y3 + 3 * j, z, 3)
-    return y3 + 3 * Hs
-
-
-def tower_ring(t, rs, y3):
-    for r in rs:
-        for a in range(r, 16):
-            t.putq8(a, r, y3, 1)
+def arch_face_cells(row, a, face, mirror):
+    """アーチの行 row（象限）で、中央へ向かう位置 a（象限 0..15）の全体の座標"""
+    aa = (N - 1 - a) if mirror else a
+    rr = row
+    return (aa, rr) if face == "z" else (rr, aa)
 
 
 def build():
-    t = Tower()
-    # ---- 脚（地面〜第1展望台）: 柱＋枠のはしご状、1 区間ごとに 1 マス内へ
-    lower = [(0, 7), (2, 6), (4, 5)]
-    for a in range(0, 7):
-        for b in range(0, 7):
-            if a in (0, 6) or b in (0, 6) or a == b:
-                t.putq(a, b, 0, 1)        # 足もとの枠
-    y = 1
-    seq = lower + [(6, 4)]
-    for k, (o, L) in enumerate(lower):
-        y = leg_posts(t, o, L, y, 2, par=(k % 2) * 2)
-        y = leg_ring2(t, (o, L), seq[k + 1], y)
-    # 最後の区間（アーチ付き）
-    o, L = 6, 4
-    ystart = y
-    y = leg_posts(t, o, L, y, 2, par=0)
-    leg_ring(t, [(o, L)], y)
-    y += 1
-    y = leg_posts(t, o, L, y, 2, par=1)
-    OPEN = [6, 6, 6, 6, 5.6, 5.2, 4.8, 4.3, 3.7, 3.0, 2.1, 0.0, 0.0]
-    for tt in range(13):
-        for a in range(o + L, 16):
-            dcen = 15.5 - a
-            # 弧の帯（厚さ 3 プレート）だけを置く。脚に接する列は常に置いて結ぶ
-            if dcen >= OPEN[tt] and (a == o + L or dcen < OPEN[max(tt - 3, 0)] or tt < 3):
-                t.putq8(a, o, ystart + tt, 1)
-    # ---- 第1展望台: 床 A（行 6..9）、床 B（行 5..10、外へ 1 張り出し）、手すり
-    ring(t, 9, 6, y)
-    ring(t, 10, 5, y + 1)
-    y += 2
-    railing(t, 5, y)
-    # ---- 脚（第1〜第2展望台）
-    mid = [(7, 4), (7, 5), (8, 5), (8, 5)]
-    for k, (o, L) in enumerate(mid):
-        y = leg_posts(t, o, L, y, 2, par=(k % 2) * 2)
-        nxt = mid[k + 1] if k + 1 < len(mid) else (8, 5)
-        y = leg_ring2(t, (o, L), nxt, y)
-    # ---- 第2展望台: 床 A（行 8..12、脚の間は 1x8 で渡す）、床 B（行 7..12）、手すり
-    for k in (1, 2):   # 脚の間を 1 マスずつ張り出して渡す（持ち送り）
-        for a in range(0, 16):
-            for b in range(0, 16):
-                if 8 <= min(a, b) <= 12 and max(a, b) <= 12 + k:
-                    t.putq(a, b, y, 1)
-        y += 1
-    ring(t, 12, 8, y)
-    ring(t, 12, 7, y + 1)
-    y += 2
-    railing(t, 7, y)
-    # ---- 上の塔（柱 4〜8 本＋枠、区間ごとに細く）
-    ups = [11, 11, 12, 12, 13, 13, 13, 14, 14, 14, 15, 15]
-    for k, r in enumerate(ups):
-        y = tower_posts(t, r, y, 2, par=(k % 2) * 2)
-        r2 = ups[k + 1] if k + 1 < len(ups) else 15
-        tower_ring(t, sorted({r, r2}), y)
-        y += 1
-    # ---- 細い先（2x2 の柱 → 最上部の展望台）
-    top_platform = 54 * 3
-    while y + 3 <= top_platform:
-        t.putq(15, 15, y, 3)
-        y += 3
-    while y < top_platform:
-        t.putq(15, 15, y, 1)
-        y += 1
-    # ---- 最上部の展望台（プレートで段々に広げる）と小屋、アンテナ
-    ring(t, 15, 14, y)
-    ring(t, 15, 13, y + 1)
-    ring(t, 15, 12, y + 2)
-    y += 3
-    railing(t, 12, y)
-    for a in (14, 15):
-        for b in (14, 15):
-            t.putq(a, b, y, 3)
-            t.putq(a, b, y + 3, 3)
-    y += 6
-    ring(t, 15, 13, y)        # 小屋の屋根
-    y += 1
-    t.putq(15, 15, y, 3)
-    y += 3
-    t.put(15, y, 15, 3)
-    t.put(15, y + 3, 15, 3)
-    y += 6
-    while y + 3 <= H3:
-        t.put(15, y, 15, 3, "light_gray")   # アンテナ
-        y += 3
-    return t.v
+    b = B()
+    y3 = 0
+    P1, P2 = 16, 31
+
+    def leg_ol(k):
+        yc = k + 0.5
+        o = outer_row(yc)
+        if k < P1:
+            L = int(round(7.5 - 3.5 * yc / P1))
+        else:
+            L = int(round(4 - 1.0 * (yc - P1) / (P2 - P1)))
+        return o, max(L, 3)
+
+    arow = outer_row(P1 - 0.5)          # アーチの行（第1展望台の直下の脚の外側の行）
+    arch_k = P1 - 2                     # arch_1x6x2 は P1-2, P1-1 の 2 段
+    rows = [arow, N - 1 - arow]
+
+    def arch_layer(k, o, L, yy):
+        e = o + L - 1
+        j = k - (arch_k - 3)            # 0,1,2 が持ち送り、3,4 がアーチ
+        for face in ("z", "x"):
+            for rw in rows:
+                for mirror in (False, True):
+                    if j <= 2:
+                        tip = 11 + j
+                        # 逆スロープ 1x2: v=1 が tip-1、v=0 が tip（中央へ張り出す）
+                        cx, cz = arch_face_cells(rw, tip, face, mirror)
+                        if face == "z":
+                            d = "-x" if mirror else "+x"
+                            b.add(slope_piece("slope_inv", 1, d, cx, cz, yy))
+                        else:
+                            d = "-z" if mirror else "+z"
+                            b.add(slope_piece("slope_inv", 1, d, cz, cx, yy))
+                        lim = tip - 1
+                    else:
+                        lim = 13
+                    for a in range(e + 1, lim):
+                        cx, cz = arch_face_cells(rw, a, face, mirror)
+                        b.vox(cx, yy, cz)
+                if j == 3:
+                    if face == "z":
+                        b.add(["arch_1x6x2", BR, 13, yy, rw, 1])
+                    else:
+                        b.add(["arch_1x6x2", BR, rw, yy, 13, 0])
+
+    def leg_layers(k0, k1):
+        nonlocal y3
+        for k in range(k0, k1):
+            o, L = leg_ol(k)
+            o2, L2 = leg_ol(k + 1)
+            op, Lp = leg_ol(k - 1) if k > k0 else (o, L)
+            out_step = o2 == o + 1 and k + 1 < k1
+            in_step = (op + Lp - 1) + 1 == (o + L - 1) and k > k0
+            in_retreat = (o2 + L2 - 1) == (o + L - 1) - 1 and k + 1 < k1   # 内側の面が外へ下がる
+            o3, L3 = leg_ol(k + 2)
+            out_next = o3 == o2 + 1 and k + 2 < k1        # 次の段にスロープが載る
+            in_next = ((o + L - 1) + 1 == (o2 + L2 - 1) and k + 1 < k1) or \
+                ((o3 + L3 - 1) == (o2 + L2 - 1) - 1 and k + 2 < k1)   # 次の段に（逆）スロープが載る
+            arch_zone = k1 == P1 and k >= arch_k - 3
+            if arch_zone:
+                arch_layer(k, o, L, y3)
+            for (sq, outs, ins) in legs_sq(o, L):
+                nw = (outs if out_next else ()) + (ins if in_next else ())
+                if in_retreat:
+                    for f in ins:
+                        slope_run(b, "slope", f, sq, y3)
+                ring_layer(b, sq, y3, outs if out_step else (), ins if in_step else (), kidx=k,
+                           windows=not arch_zone, nowin=nw)
+            y3 += 3
+
+    leg_layers(0, P1)
+    # ---- 第1展望台（プレート 2 枚＋手すり）
+    o, L = leg_ol(P1 - 1)
+    deck(b, o + L - 1, o, y3)
+    deck(b, o + L - 1, o - 1, y3 + 1)
+    y3 += 2
+    railing(b, o - 1, y3)
+    leg_layers(P1, P2)
+    # ---- 第2展望台（脚が寄って 1 本に）
+    o, L = leg_ol(P2 - 1)
+    deck(b, 13, o, y3)
+    deck(b, 13, o - 1, y3 + 1)
+    y3 += 2
+    railing(b, o - 1, y3)
+    # ---- 上の塔（1 本の四角い筒）
+    k = P2
+    TOP = 72
+
+    def up_r(kk):
+        # 幅 8→6→4→2 をなるべく均等な間隔で（四角錐に見えるように）
+        if kk >= TOP:
+            kk = TOP - 1
+        return 12 if kk < 38 else (13 if kk < 49 else (14 if kk < 61 else 15))
+    while k < TOP:
+        r, r2, r3 = up_r(k), up_r(k + 1), up_r(k + 2)
+        sq = (r, r, N - r, N - r)
+        allf = ("-x", "+x", "-z", "+z")
+        outs = allf if r2 == r + 1 else ()
+        ring_layer(b, sq, y3, outs, (), kidx=k, windows=(N - 2 * r) >= 6, nowin=allf if r3 == r2 + 1 else (), period=4, tall=1)
+        y3 += 3
+        k += 1
+    # ---- 最上部: 小さな展望台（プレート 4x4 → 6x6）と小屋、アンテナ
+    deck(b, 15, 14, y3, solid=True)
+    deck(b, 15, 13, y3 + 1, solid=True)
+    y3 += 2
+    for x in (15, 16):
+        for z in (15, 16):
+            b.vox(x, y3, z)
+    y3 += 3
+    # 小屋の屋根: 2x2 の 4 方向にスロープ
+    b.add(slope_piece("slope", 2, "-z", 14, 15, y3))
+    b.add(slope_piece("slope", 2, "+z", 17, 15, y3))
+    b.add(slope_piece("slope", 2, "-x", 14, 15, y3))
+    b.add(slope_piece("slope", 2, "+x", 17, 15, y3))
+    for x in (15, 16):
+        for z in (15, 16):
+            b.vox(x, y3, z)
+    y3 += 3
+    for x in (15, 16):
+        for z in (15, 16):
+            b.vox(x, y3, z)
+    y3 += 3
+    while y3 + 3 <= 90 * 3:
+        b.vox(15, y3, 15, 3, "light_gray")   # アンテナ
+        y3 += 3
+    return b
 
 
 def main():
-    v = build()
+    b = build()
     log = []
-    pieces, dropped = pack(v, log, plate_bond=8.0)
+    pieces, dropped = pack(b.v, log, plate_bond=8.0, fixed=b.fixed)
     pieces = order(pieces)
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(__file__), "../../src/main/resources/data/legobuild/blueprints/eiffel.json")
     sz = size_of(pieces)
     write_json(out, "eiffel", "エッフェル塔", pieces, [N, sz[1], N])
     print(f"部品 {len(pieces)} 個 / 大きさ {sz} (高さ {sz[1] / 3:.1f}) / 取りこぼし {dropped}")
-    for l in log:
+    for l in log[:30]:
         print("  ", l)
 
 

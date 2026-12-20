@@ -9,7 +9,7 @@ import sys
 
 import numpy as np
 
-from lib import load_json, piece_box
+from lib import load_json, piece_box, cells, piece_weight, type_dims
 
 K = 30.0
 
@@ -117,6 +117,7 @@ def check(bp, verbose=False):
     edges = {}    # h -> [(a, b, n, rect)]
     worst = (0.0, None)
     last_b = -1
+    tops = {}
     for i, p in enumerate(pcs):
         x, y, z, w, h, d = piece_box(p)
         if y < last_b:
@@ -124,23 +125,29 @@ def check(bp, verbose=False):
         last_b = y
         if x < 0 or z < 0 or y < 0 or x + w > sx or z + d > sz or y + h > sy:
             return i, "size の外"
-        if (owner[x:x + w, y:y + h, z:z + d] >= 0).any():
-            return i, "重なり"
+        oc, bt, st = cells(p)
+        for (cx_, cy_, cz_) in oc:
+            if owner[cx_, cy_, cz_] >= 0:
+                return i, "重なり"
         idx = i + 1  # UF 上の番号（0 は地面）
-        owner[x:x + w, y:y + h, z:z + d] = idx
-        wt = float(w * d * h)
+        for (cx_, cy_, cz_) in oc:
+            owner[cx_, cy_, cz_] = idx
+        tops[idx] = (y + h, st)
+        wt = float(piece_weight(p))
         cx, cz = x + w / 2, z + d / 2
-        # 下向きの接続
+        # 下向きの接続（底の接続マス ∩ 下の部品のポッチ）
         js = []
         if y == 0:
-            js.append((0, w * d, (x, z, x + w, z + d)))
+            pts = sorted(bt)
+            js.append((0, len(pts), pts))
         else:
-            bl = owner[x:x + w, y - 1, z:z + d]
-            for q in np.unique(bl[bl > 0]):
-                qx, qy, qz, qw, qh, qd = piece_box(pcs[q - 1])
-                x0, z0 = max(x, qx), max(z, qz)
-                x1, z1 = min(x + w, qx + qw), min(z + d, qz + qd)
-                js.append((int(q), (x1 - x0) * (z1 - z0), (x0, z0, x1, z1)))
+            grp = {}
+            for (bx, bz) in bt:
+                q = int(owner[bx, y - 1, bz])
+                if q > 0 and tops[q][0] == y and (bx, bz) in tops[q][1]:
+                    grp.setdefault(q, []).append((bx, bz))
+            for q, pts in grp.items():
+                js.append((q, len(pts), pts))
         if not js:
             return i, "下に支えが無い（浮いている）"
         if y not in ufs:
@@ -191,7 +198,8 @@ def check(bp, verbose=False):
             for (ra, rb, n, r) in roots:
                 if (ra in members and u.gnd[rb]) or (rb in members and u.gnd[ra]):
                     C += K * n
-                    pts += [(r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3])]
+                    for (px, pz) in r:
+                        pts += [(px, pz), (px + 1, pz), (px, pz + 1), (px + 1, pz + 1)]
             if not pts:
                 return i, f"h={hh} で支えが無い"
             c = (Sx / W, Sz / W)

@@ -13,7 +13,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-from lib import RGB, load_json, piece_box
+from lib import RGB, load_json, piece_box, shape, rot_cont, cells
 
 STUD_R = 0.30
 STUD_H = 0.18
@@ -84,7 +84,7 @@ class Canvas:
         sx, su, cl = self.P.proj(p)
         return self.ox + sx * self.s, self.oy - su * self.s, cl
 
-    def quad(self, O, A, B, color=None, edge=True, mask=None, edge_col=None, lw=None, lit=True):
+    def quad(self, O, A, B, color=None, edge=True, mask=None, edge_col=None, lw=None, lit=True, poly=None):
         """平行四辺形 O + s*A + t*B（s,t∈[0,1]）を描く。mask(s,t) で形を切る。"""
         P0 = self.to_px(O)
         PA = self.to_px((O[0] + A[0], O[1] + A[1], O[2] + A[2]))
@@ -106,6 +106,8 @@ class Canvas:
         m = (s >= -1e-3) & (s <= 1 + 1e-3) & (t >= -1e-3) & (t <= 1 + 1e-3)
         if mask is not None:
             m &= mask(s, t)
+        if poly is not None:
+            m &= _in_poly(s, t, poly)
         if not m.any():
             return
         depth = P0[2] + s * az + t * bz
@@ -123,7 +125,17 @@ class Canvas:
             w = lw if lw is not None else 0.9 * self.ss
             ha = abs(det) / max(la, 1e-6)
             hb = abs(det) / max(lb, 1e-6)
-            dist = np.minimum.reduce([s * hb, (1 - s) * hb, t * ha, (1 - t) * ha])
+            if poly is None:
+                dist = np.minimum.reduce([s * hb, (1 - s) * hb, t * ha, (1 - t) * ha])
+            else:
+                dist = np.full(X.shape, 1e9)
+                pp = [(ps * ax + pt * bx, ps * ay + pt * by) for (ps, pt) in poly]
+                for i in range(len(pp)):
+                    (x1_, y1_), (x2_, y2_) = pp[i], pp[(i + 1) % len(pp)]
+                    dx_, dy_ = x2_ - x1_, y2_ - y1_
+                    L2 = dx_ * dx_ + dy_ * dy_ + 1e-9
+                    tt_ = np.clip(((X - x1_) * dx_ + (Y - y1_) * dy_) / L2, 0, 1)
+                    dist = np.minimum(dist, np.hypot(X - x1_ - tt_ * dx_, Y - y1_ - tt_ * dy_))
             e = dist < w
             ec = edge_col if edge_col is not None else np.asarray(color) * 0.45
             col[e] = ec
@@ -139,11 +151,58 @@ class Canvas:
             ld = pts @ sc.P.ez
             ix = np.clip(lx.astype(int), 0, sc.W - 1)
             iy = np.clip(ly.astype(int), 0, sc.H - 1)
-            occ = ld < sc.z[iy, ix] - 0.06
+            occ = ld < sc.z[iy, ix] - (1.6 / sc.s + 0.03)
             f = np.where(occ, SHADOW, 1.0).astype(np.float32)
             sub = col[m]
             col[m] = sub * f[:, None]
         self.img[y0:y1 + 1, x0:x1 + 1][m] = col[m]
+
+
+def _in_poly(s, t, poly):
+    inside = np.zeros(s.shape, dtype=bool)
+    n = len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        cond = (y1 > t) != (y2 > t)
+        xi = x1 + (t - y1) * (x2 - x1) / ((y2 - y1) if y2 != y1 else 1e-12)
+        inside ^= cond & (s < xi)
+    return inside
+
+
+def piece_faces(p):
+    """部品の面: [(O, A, B, normal, poly, edge)]。断面（v-高さ）を u 方向へ押し出した形。"""
+    tid, _, x, y3, z, rot = p
+    a, b, h, _, _, _, prof = shape(tid)
+
+    def P(u, v, yp):
+        dx, dz = rot_cont(tid, rot, u, v)
+        return (x + dx, (y3 + yp) * PH, z + dz)
+
+    def vec(p1, p2):
+        return (p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2])
+    o = P(0, 0, 0)
+    du = vec(o, P(1, 0, 0))
+    dv = vec(o, P(0, 1, 0))
+    out = []
+    # 両端（断面の形）
+    poly = [(v / b, yp / h) for (v, yp) in prof]
+    simple = len(prof) == 4
+    for (u0, sgn) in ((0, -1), (a, 1)):
+        O = P(u0, 0, 0)
+        out.append((O, vec(O, P(u0, b, 0)), vec(O, P(u0, 0, h)), tuple(sgn * c for c in du),
+                    None if simple else poly, True))
+    # 断面の各辺を押し出した面
+    n = len(prof)
+    curved = n > 8
+    for i in range(n):
+        (v1, y1), (v2, y2) = prof[i], prof[(i + 1) % n]
+        O = P(0, v1, y1)
+        ev, ey = v2 - v1, (y2 - y1) * PH
+        nv, ny = ey, -ev
+        nrm = (nv * dv[0], ny, nv * dv[2])
+        seg_curve = curved and 0 < v1 < b and 0 < v2 < b and y1 > 0.01 and y2 > 0.01 and (v1 not in (1, 3, 5) or v2 not in (1, 3, 5)) and abs(y2 - y1) + abs(v2 - v1) < 1.5 and not (y1 == y2 == h)
+        out.append((O, vec(O, P(a, v1, y1)), vec(O, P(0, v2, y2)), nrm, None, not seg_curve))
+    return out
 
 
 def box_faces(x, y, z, sx, sy, sz):
@@ -170,12 +229,14 @@ def edge_of(col):
     return col * 0.5 if col.mean() > 70 else np.minimum(col * 1.8 + 30, 255)
 
 
-def draw_box(cv, x, y, z, sx, sy, sz, base, L):
-    for O, A, B, n in box_faces(x, y, z, sx, sy, sz):
-        if cv.P.facing(n) <= 1e-6:
+def draw_piece(cv, p, base, L):
+    for O, A, B, n, poly, edge in piece_faces(p):
+        nn = np.array(n, float)
+        nn = nn / (np.linalg.norm(nn) + 1e-12)
+        if cv.P.facing(nn) <= 1e-6:
             continue
-        col = shade(np.array(n, float), L, base)
-        cv.quad(O, A, B, col, edge=True, edge_col=edge_of(col), lit=float(np.dot(n, L)) > 0)
+        col = shade(nn, L, base)
+        cv.quad(O, A, B, col, edge=edge, edge_col=edge_of(col), lit=float(np.dot(nn, L)) > 0, poly=poly)
 
 
 def draw_stud(cv, cx, yt, cz, base, L, seg=12):
@@ -228,7 +289,7 @@ def render(bp, az, el, W, H, ss=2, margin=0.05, shadows=True):
     pad = 1.5
     if shadows:
         LP = Proj(L)
-        res = 14.0  # 1 ブロックあたりの影の解像度
+        res = float(min(max(14.0, sc * 0.5), 28.0))  # 1 ブロックあたりの影の解像度
         lsc, lox, loy = _fit(LP, bp, 1, 1, 0.0)
         # 解像度を決め直す
         span = max(SX, SZ, SY3 * PH) * 2.2 + 6
@@ -237,28 +298,26 @@ def render(bp, az, el, W, H, ss=2, margin=0.05, shadows=True):
         c = LP.proj((SX / 2, SY3 * PH / 2, SZ / 2))
         lox, loy = n / 2 - c[0] * lsc, n / 2 + c[1] * lsc
         sm = Canvas(n, n, LP, lsc, lox, loy, 1, color=False)
-        for (x, y, z, sx, h, sz) in boxes:
-            for O, A, B, nn in box_faces(x, y * PH, z, sx, h * PH, sz):
-                if LP.facing(nn) > 1e-6:
-                    sm.quad(O, A, B, edge=False)
+        for p in pcs:
+            for O, A, B, nn, poly, _ in piece_faces(p):
+                if LP.facing(np.array(nn, float)) > 1e-9:
+                    sm.quad(O, A, B, edge=False, poly=poly)
         cv.shadow = (sm, LP)
     plate = np.array([88, 160, 82], dtype=np.float32)  # 基礎板（緑）
     if el > 0:
         cv.quad((-pad, 0, -pad), (SX + 2 * pad, 0, 0), (0, 0, SZ + 2 * pad), plate, edge=True,
                 edge_col=plate * 0.6, lw=2 * ss)
     occ = set()
-    for (x, y, z, sx, h, sz) in boxes:
-        for i in range(x, x + sx):
-            for k in range(z, z + sz):
-                occ.add((i, y, k))
-    for p, (x, y, z, sx, h, sz) in zip(pcs, boxes):
+    cl = [cells(p) for p in pcs]
+    for c in cl:
+        occ |= c[0]
+    for p, (x, y, z, sx, h, sz), c in zip(pcs, boxes, cl):
         base = rgb(p[1])
-        draw_box(cv, x, y * PH, z, sx, h * PH, sz, base, L)
+        draw_piece(cv, p, base, L)
         yt = y + h
-        for i in range(x, x + sx):
-            for k in range(z, z + sz):
-                if (i, yt, k) not in occ:
-                    draw_stud(cv, i + 0.5, yt * PH, k + 0.5, base, L)
+        for (i, k) in c[2]:
+            if (i, yt, k) not in occ:
+                draw_stud(cv, i + 0.5, yt * PH, k + 0.5, base, L)
     img = Image.fromarray(np.clip(cv.img, 0, 255).astype(np.uint8))
     if ss > 1:
         img = img.resize((W, H), Image.LANCZOS)

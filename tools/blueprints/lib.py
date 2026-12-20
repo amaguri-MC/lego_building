@@ -23,18 +23,100 @@ SIZES = [(1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 2), (2, 3), (2, 4),
 
 
 def type_dims(tid):
-    """'brick_2x4' -> (A, B, h)"""
-    kind, ab = tid.split("_")
-    a, b = ab.split("x")
-    return int(a), int(b), (3 if kind == "brick" else 1)
+    """'brick_2x4' -> (A, B, h)。スロープ・アーチも (A, B, h)。"""
+    return shape(tid)[:3]
+
+
+_SHAPES = {}
+
+
+def shape(tid):
+    """種類の形（CONTRACT §2 / core PieceType と同じ）。
+    -> (A, B, h, occ{(u,v,s)}, bottom{(u,v)}, stud{(u,v)}, profile[(v, y)...])
+    profile は v-高さ断面の多角形（u 方向に押し出すと部品の形。描画用、y はプレート単位）"""
+    if tid in _SHAPES:
+        return _SHAPES[tid]
+    parts = tid.split("_")
+    if parts[0] in ("brick", "plate"):
+        a, b = map(int, parts[1].split("x"))
+        h = 3 if parts[0] == "brick" else 1
+        occ = {(u, v, k) for u in range(a) for v in range(b) for k in range(h)}
+        al = {(u, v) for u in range(a) for v in range(b)}
+        prof = [(0, 0), (b, 0), (b, h), (0, h)]
+        r = (a, b, h, occ, al, al, prof)
+    elif parts[0] == "slope" and parts[1] != "inv":
+        n = int(parts[1].split("x")[0])
+        occ = {(u, 1, k) for u in range(n) for k in range(3)} | {(u, 0, k) for u in range(n) for k in (0, 1)}
+        r = (n, 2, 3, occ, {(u, v) for u in range(n) for v in (0, 1)}, {(u, 1) for u in range(n)},
+             [(0, 0), (2, 0), (2, 3), (1, 3), (0, 1)])
+    elif parts[0] == "slope":
+        n = int(parts[2].split("x")[0])
+        occ = {(u, 1, k) for u in range(n) for k in range(3)} | {(u, 0, k) for u in range(n) for k in (1, 2)}
+        r = (n, 2, 3, occ, {(u, 1) for u in range(n)}, {(u, v) for u in range(n) for v in (0, 1)},
+             [(1, 0), (2, 0), (2, 3), (0, 3), (0, 2)])
+    elif tid == "arch_1x4":
+        occ = {(0, v, 2) for v in range(4)} | {(0, v, k) for v in (0, 3) for k in range(3)}
+        prof = [(0, 0), (1, 0), (1, 1)] + [(2 - math.cos(math.pi * i / 8), 1 + math.sin(math.pi * i / 8)) for i in range(1, 8)] \
+            + [(3, 1), (3, 0), (4, 0), (4, 3), (0, 3)]
+        r = (1, 4, 3, occ, {(0, 0), (0, 3)}, {(0, v) for v in range(4)}, prof)
+    elif tid == "arch_1x6x2":
+        hol = [0, 2, 4, 4, 2, 0]
+        occ = {(0, v, k) for v in range(6) for k in range(hol[v], 6)}
+        prof = [(0, 0), (1, 0)] + [(3 - 2 * math.cos(math.pi * i / 12), 4.2 * math.sin(math.pi * i / 12)) for i in range(1, 12)] \
+            + [(5, 0), (6, 0), (6, 6), (0, 6)]
+        r = (1, 6, 6, occ, {(0, 0), (0, 5)}, {(0, v) for v in range(6)}, prof)
+    else:
+        raise KeyError(tid)
+    _SHAPES[tid] = r
+    return r
+
+
+def rot_xz(tid, rot, u, v):
+    """部品内 (u,v) -> 原点からの (dx, dz)（CONTRACT §2）"""
+    a, b = shape(tid)[:2]
+    rot &= 3
+    if rot == 0:
+        return u, v
+    if rot == 1:
+        return b - 1 - v, u
+    if rot == 2:
+        return a - 1 - u, b - 1 - v
+    return v, a - 1 - u
+
+
+def rot_cont(tid, rot, u, v):
+    """部品内の連続座標 (u,v) -> (dx, dz)（描画用）"""
+    a, b = shape(tid)[:2]
+    rot &= 3
+    if rot == 0:
+        return u, v
+    if rot == 1:
+        return b - v, u
+    if rot == 2:
+        return a - u, b - v
+    return v, a - u
+
+
+def cells(p):
+    """部品の世界のマス: (occ{(x,y3,z)}, bottom{(x,z)}, stud{(x,z)})。y3 は occ のみ。"""
+    tid, _, x, y, z, rot = p
+    a, b, h, occ, bot, stud, _ = shape(tid)
+    o = {(x + rot_xz(tid, rot, u, v)[0], y + k, z + rot_xz(tid, rot, u, v)[1]) for (u, v, k) in occ}
+    bt = {(x + rot_xz(tid, rot, u, v)[0], z + rot_xz(tid, rot, u, v)[1]) for (u, v) in bot}
+    st = {(x + rot_xz(tid, rot, u, v)[0], z + rot_xz(tid, rot, u, v)[1]) for (u, v) in stud}
+    return o, bt, st
 
 
 def piece_box(p):
-    """[type,color,x,y3,z,rot] -> (x, y3, z, sx, h, sz)"""
+    """[type,color,x,y3,z,rot] -> (x, y3, z, sx, h, sz)（足あとの箱）"""
     a, b, h = type_dims(p[0])
-    if p[5] == 1:
+    if p[5] & 1:
         a, b = b, a
     return p[2], p[3], p[4], a, h, b
+
+
+def piece_weight(p):
+    return len(shape(p[0])[3])
 
 
 class Voxels:
@@ -70,14 +152,27 @@ def _rect(s, x, z, w, d):
     return s[x + w, z + d] - s[x, z + d] - s[x + w, z] + s[x, z]
 
 
-def pack(vox, log=None, prefer_long=True, plate_bond=2.5):
+def pack(vox, log=None, prefer_long=True, plate_bond=2.5, fixed=()):
     """ボクセルを部品に詰める。返り値: pieces（[type,color,x,y3,z,rot]）, 取りこぼしたマス数。
-    plate_bond: プレートが下の別々の部品をまたぐときの加点（大きいほど結びが強く、部品数は増える）。"""
+    plate_bond: プレートが下の別々の部品をまたぐときの加点（大きいほど結びが強く、部品数は増える）。
+    fixed: 先に決めた部品（スロープ・アーチなど）。そのマスは vox に入れないこと（空洞も空のまま）。"""
     g = vox.g
     SX, SY, SZ = g.shape
     owner = np.full(g.shape, -1, dtype=np.int32)  # 部品番号
     boxes = []  # (x,y3,z,sx,h,sz)
     pieces = []
+    fixed_occ = np.zeros(g.shape, dtype=bool)
+    nostud = np.zeros((SX, SY + 1, SZ), dtype=bool)  # 上にポッチの無い面（スロープの斜面など）
+    for p in fixed:
+        pid = len(boxes)
+        boxes.append(piece_box(p))
+        pieces.append(list(p))
+        oc, bt, st = cells(p)
+        for (x, y, z) in oc:
+            owner[x, y, z] = pid
+            fixed_occ[x, y, z] = True
+            if (x, y + 1, z) not in oc and not ((x, z) in st and y + 1 == p[3] + type_dims(p[0])[2]):
+                nostud[x, y + 1, z] = True
     dropped = 0
     cand = []
     for (a, b) in SIZES:
@@ -90,7 +185,7 @@ def pack(vox, log=None, prefer_long=True, plate_bond=2.5):
     # 張り出し（真下が空）のマスとその隣: ここを下からのブロックで先に埋めると張り出しが支えを失う
     need_free = np.zeros(g.shape, dtype=bool)
     for y in range(1, SY):
-        ov = (g[:, y, :] >= 0) & (g[:, y - 1, :] < 0)
+        ov = (g[:, y, :] >= 0) & (g[:, y - 1, :] < 0) & ~fixed_occ[:, y - 1, :]
         d = ov.copy()
         d[1:, :] |= ov[:-1, :]
         d[:-1, :] |= ov[1:, :]
@@ -114,7 +209,7 @@ def pack(vox, log=None, prefer_long=True, plate_bond=2.5):
             if y == 0:
                 sup = np.ones((SX, SZ), dtype=bool)
             else:
-                sup = owner[:, y - 1, :] >= 0
+                sup = (owner[:, y - 1, :] >= 0) & ~nostud[:, y, :]
             below = owner[:, y - 1, :] if y > 0 else np.full((SX, SZ), -2, dtype=np.int32)
             sup_s = _sat(sup)
             # 走査順: 段ごとに向きを変える（継ぎ目をずらす効果）
@@ -259,7 +354,7 @@ def pack(vox, log=None, prefer_long=True, plate_bond=2.5):
                 pieces.append(p)
                 owner[bx[0]:bx[0] + bx[3], bx[1]:bx[1] + bx[4], bx[2]:bx[2] + bx[5]] = pid
         if ((g[:, y, :] >= 0) & (owner[:, y, :] < 0)).any():
-            _repair(g, owner, boxes, pieces, start, y, cand)
+            _repair(g, owner, boxes, pieces, start, y, cand, nostud)
         left = (g[:, y, :] >= 0) & (owner[:, y, :] < 0)
         n = int(left.sum())
         if n:
@@ -270,11 +365,11 @@ def pack(vox, log=None, prefer_long=True, plate_bond=2.5):
     return pieces, dropped
 
 
-def _repair(g, owner, boxes, pieces, start, y, cand, limit=40000):
+def _repair(g, owner, boxes, pieces, start, y, cand, nostud=None, limit=40000):
     """取りこぼしの周りのプレートを外して、総当たり（選択肢の少ないマスから）で詰め直す。"""
     from physics import hull_dist
     SX, SY, SZ = g.shape
-    sup = np.ones((SX, SZ), dtype=bool) if y == 0 else owner[:, y - 1, :] >= 0
+    sup = np.ones((SX, SZ), dtype=bool) if y == 0 else (owner[:, y - 1, :] >= 0) & ~nostud[:, y, :]
     left = list(zip(*np.nonzero((g[:, y, :] >= 0) & (owner[:, y, :] < 0))))
     for (lx, lz) in left:
         if owner[lx, y, lz] >= 0:
