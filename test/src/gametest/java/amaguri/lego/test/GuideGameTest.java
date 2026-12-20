@@ -64,8 +64,8 @@ public class GuideGameTest {
 			BlockState s = look(color);
 			for (int bx = p.x(); bx < p.x() + p.sx(); bx++) {
 				for (int bz = p.z(); bz < p.z() + p.sz(); bz++) {
-					for (int by = Math.floorDiv(p.y3(), 3); by <= Math.floorDiv(p.topY3() - 1, 3); by++) {
-						level.setBlock(new BlockPos(bx, by, bz), s, Block.UPDATE_CLIENTS);
+					for (int yy = Math.floorDiv(p.y3(), 3); yy <= Math.floorDiv(p.topY3() - 1, 3); yy++) {
+						level.setBlock(new BlockPos(bx, yy, bz), s, Block.UPDATE_CLIENTS);
 					}
 				}
 			}
