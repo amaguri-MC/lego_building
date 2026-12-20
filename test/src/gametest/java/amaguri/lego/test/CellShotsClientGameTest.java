@@ -81,16 +81,18 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			shot(ctx, sp, g.offset(13, 0, -3), g.offset(10, 1, 3), "cell_7d_inv_under");
 			shot(ctx, sp, g.offset(22, 1, 3), g.offset(16, 1, 3), "cell_7e_arch_side");
 			shot(ctx, sp, g.offset(20, 2, -6), g.offset(20, 1, 0), "cell_7f_arch_front");
+			shot(ctx, sp, g.offset(7, 2, -17), g.offset(7, 0, -12), "cell_7g_new_items");
 			// 6) 2000 マス（fps）
 			BlockPos f = base.offset(200, 0, 0);
 			tp(sp, f.offset(10, 12, -40), f.offset(10, 30, -80));
 			ctx.waitTicks(60);
 			sp.getConnection().waitForChunksRender(6000);
 			ctx.waitTicks(100);
-			int fpsAway = ctx.computeOnClient(Minecraft::getFps);
-			shot(ctx, sp, f.offset(10, 8, -14), f.offset(10, 4, 5), "cell_6_2000cells");
 			ctx.waitTicks(100);
-			int fpsCells = ctx.computeOnClient(Minecraft::getFps);
+			String fpsAway = sampleFps(ctx);
+			shot(ctx, sp, f.offset(10, 8, -14), f.offset(10, 4, 5), "cell_6_2000cells");
+			ctx.waitTicks(200);
+			String fpsCells = sampleFps(ctx);
 			System.out.println("[cell-test] fps: 空を見ている=" + fpsAway + " / 2000 マスを見ている=" + fpsCells);
 
 			// 5) 部品アイテムをホットバーに持つ・手持ち・地面に落ちた姿・インベントリ
@@ -107,6 +109,16 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 			ctx.setScreen(() -> null);
 			ctx.waitTicks(5);
 		}
+	}
+
+	/** fps を 20 tick おきに 5 回読む。 */
+	private static String sampleFps(ClientGameTestContext ctx) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < 5; i++) {
+			ctx.waitTicks(20);
+			sb.append(i == 0 ? "" : ",").append((int) ctx.computeOnClient(Minecraft::getFps));
+		}
+		return sb.toString();
 	}
 
 	private static void hud(ClientGameTestContext ctx, boolean hidden) {
@@ -188,6 +200,18 @@ public class CellShotsClientGameTest implements FabricClientGameTest {
 		piece(lvl, o, "arch_1x4", LegoColor.SAND_GREEN, 14, 3, 0, 0);
 		piece(lvl, o, "arch_1x6x2", LegoColor.BLUE, 16, 0, 0, 0);
 		piece(lvl, o, "arch_1x6x2", LegoColor.GOLD, 18, 0, 0, 1);
+		// 新 8 種のアイテムモデルを大きく並べる（item_display）
+		String[] ids = {"slope_1x2", "slope_2x2", "slope_4x2", "slope_inv_1x2", "slope_inv_2x2", "slope_inv_4x2", "arch_1x4", "arch_1x6x2"};
+		LegoColor[] cs = {LegoColor.RED, LegoColor.BLUE, LegoColor.YELLOW, LegoColor.GREEN, LegoColor.ORANGE, LegoColor.LIGHT_BLUE,
+			LegoColor.WHITE, LegoColor.GOLD};
+		for (int i = 0; i < ids.length; i++) {
+			Display.ItemDisplay d = EntityTypes.ITEM_DISPLAY.create(lvl, EntitySpawnReason.COMMAND);
+			if (d == null) continue;
+			d.setPos(o.getX() + 2 * i + 0.5, o.getY() + 0.5, o.getZ() - 12 + 0.5);
+			d.setYRot(-35);
+			d.getSlot(0).set(model(ids[i], cs[i].rgb()));
+			lvl.addFreshEntity(d);
+		}
 	}
 
 	private static void buildWall(ServerLevel lvl, BlockPos o) {
