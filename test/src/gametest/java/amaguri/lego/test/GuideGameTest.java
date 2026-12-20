@@ -128,9 +128,9 @@ public class GuideGameTest {
 		ps.add(new Piece(id++, PieceType.byId("brick_1x4"), LegoColor.RED, 0, 0, 0, 0));    // Z 方向に 4
 		ps.add(new Piece(id++, PieceType.byId("brick_1x4"), LegoColor.BLUE, 1, 0, 0, 1));   // X 方向に 4
 		ps.add(new Piece(id++, PieceType.byId("brick_2x3"), LegoColor.GOLD, 6, 0, 2, 0));
-		ps.add(new Piece(id++, PieceType.byId("brick_2x2"), LegoColor.TAN, 8, 0, 5, 0));
+		ps.add(new Piece(id++, PieceType.byId("brick_2x2"), LegoColor.TAN, 6, 0, 5, 0));
 		ps.add(new Piece(id++, PieceType.byId("plate_2x6"), LegoColor.BROWN, 2, 3, 0, 1));  // X 方向に 6
-		ps.add(new Piece(id++, PieceType.byId("plate_1x8"), LegoColor.WHITE, 9, 0, 0, 0));
+		ps.add(new Piece(id++, PieceType.byId("plate_1x6"), LegoColor.WHITE, 9, 0, 0, 0));
 		ps.add(new Piece(id++, PieceType.byId("brick_1x1"), LegoColor.GREEN, 3, 3, 6, 0));
 		return new Blueprint("guide_test", "テスト", 10, 6, 7, ps);
 	}
