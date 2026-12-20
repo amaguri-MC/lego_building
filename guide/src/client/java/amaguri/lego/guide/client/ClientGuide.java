@@ -21,11 +21,11 @@ public final class ClientGuide {
 	/** 変化の通し番号（表示の作り直しに使う）。 */
 	static int version;
 
-	// 表示の切り替え（G）: 通常 → くっきり → 非表示
-	static final int MODE_NORMAL = 0, MODE_VIVID = 1, MODE_HIDDEN = 2;
-	static int mode = MODE_NORMAL;
-	/** 全体像（H）。 */
-	static boolean overview;
+	// ガイドの表示範囲（G）: 段ごと → 1個ずつ → 全部 → 非表示
+	static final int SCOPE_LAYER = 0, SCOPE_SINGLE = 1, SCOPE_ALL = 2, SCOPE_HIDDEN = 3;
+	static int scope = SCOPE_LAYER;
+	/** ガイドの色（V）: false ふつう / true くっきり（水色）。 */
+	static boolean vivid;
 	/** 組み方（サーバーから）。 */
 	static int buildMode;
 	/** 候補の全体像（世界の座標）。 */

@@ -154,25 +154,26 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 					sp.getConnection().waitForChunksRender(6000);
 					shot(ctx, "guide_4_" + SHOT_TAG + "_" + names[k]);
 				}
-				// 表示切替（くっきり）
-				{
-					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
-					ctx.waitTicks(5);
-					shot(ctx, "guide_4_" + SHOT_TAG + "_far_vivid");
-					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
-					ctx.waitTicks(5);
-					shot(ctx, "guide_4_" + SHOT_TAG + "_far_hidden");
-					ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
-					ctx.waitTicks(5);
-				}
-				// 全体像（H）と、組み方「段ごと」の HUD
-				sp.getServer().runCommand("lego mode layer");
+				// 表示範囲（G）: 同じ位置から 段ごと／1個ずつ／全部、それに 全部＋くっきり（V）と 非表示
 				view(sp, cx + 0.2 * r, g.y0() + 0.35 * r + 8, g.maxZ() + 0.45 * r + 10, cx, g.y0() + 4, cz);
-				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.overviewKey());
 				ctx.waitTicks(30);
 				sp.getConnection().waitForChunksRender(6000);
-				shot(ctx, "guide_6_overview_building");
-				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.overviewKey());
+				String[] scopes = {"layer", "single", "all"};
+				for (int k = 0; k < 3; k++) {
+					int kk = k;
+					ctx.runOnClient(mc -> amaguri.lego.guide.client.GuideClient.setScope(kk, false));
+					ctx.waitTicks(5);
+					shot(ctx, "guide_7_scope_" + scopes[k]);
+				}
+				ctx.runOnClient(mc -> amaguri.lego.guide.client.GuideClient.setScope(2, true));
+				ctx.waitTicks(5);
+				shot(ctx, "guide_7_scope_all_vivid");
+				// キー G で一周して非表示 → 段ごとに戻る
+				ctx.runOnClient(mc -> amaguri.lego.guide.client.GuideClient.setScope(0, false));
+				for (int k = 0; k < 3; k++) ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
+				ctx.waitTicks(5);
+				shot(ctx, "guide_7_scope_hidden_by_key");
+				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
 				ctx.waitTicks(5);
 			}
 			// 保存→読み直しの前の様子
@@ -199,6 +200,36 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 			ctx.waitTicks(20);
 			sp.getConnection().waitForChunksRender(6000);
 			shot(ctx, "guide_5_reloaded");
+
+			// エッフェル塔を「全部」で（整地なしで横に置き、1/3 組む）
+			SiteGeom eg = sp.getServer().computeOnServer(server -> {
+				ServerLevel lv = server.overworld();
+				Sites.remove(lv);
+				Blueprint ebp = Blueprints.get("eiffel");
+				if (ebp == null) return null;
+				ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
+				int ex = pl.blockPosition().getX() - 80, ez = pl.blockPosition().getZ();
+				lv.getChunk(ex >> 4, ez >> 4);
+				int ey = lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ex, ez) + 1;
+				SiteGeom sg = SiteGeom.of(ebp, 0, ex, ey, ez);
+				Site es = Sites.startWithoutFlatten(lv, ebp, sg);
+				int n = es.total() / 3;
+				for (int i = 0; i < n; i++) {
+					Piece p = es.pieces.get(i);
+					LegoApi.WORLD.place(lv, null, p.type(), p.color(), p.x(), p.y3(), p.z(), p.rot());
+				}
+				return sg;
+			});
+			if (eg != null) {
+				ctx.runOnClient(mc -> amaguri.lego.guide.client.GuideClient.setScope(2, false));
+				double ex = eg.minX() + eg.fx() / 2.0, ez = eg.minZ() + eg.fz() / 2.0;
+				view(sp, ex + 34, eg.y0() + 30, ez + 62, ex, eg.y0() + 28, ez);
+				sp.getConnection().waitForChunksDownload(6000);
+				ctx.waitTicks(60);
+				sp.getConnection().waitForChunksRender(6000);
+				shot(ctx, "guide_8_eiffel_all");
+				ctx.runOnClient(mc -> amaguri.lego.guide.client.GuideClient.setScope(0, false));
+			}
 		}
 	}
 

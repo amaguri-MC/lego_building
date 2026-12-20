@@ -14,24 +14,30 @@ import net.minecraft.resources.Identifier;
 public final class GuideClient {
 	private GuideClient() {}
 
-	private static KeyMapping toggle, overview;
+	private static KeyMapping toggle, color;
 
-	/** 全体像のキー（既定 H）。 */
-	public static KeyMapping overviewKey() {
-		return overview;
+	/** ガイドの色のキー（既定 V）。 */
+	public static KeyMapping colorKey() {
+		return color;
 	}
 
-	/** ガイドの表示切替のキー（既定 G）。テストでも押す。 */
+	/** ガイドの表示範囲のキー（既定 G: 段ごと→1個ずつ→全部→非表示）。テストでも押す。 */
 	public static KeyMapping toggleKey() {
 		return toggle;
 	}
 
+	/** テスト用: 表示範囲（0 段ごと / 1 1個ずつ / 2 全部 / 3 非表示）と色を直接決める。 */
+	public static void setScope(int scope, boolean vivid) {
+		ClientGuide.scope = scope;
+		ClientGuide.vivid = vivid;
+	}
+
 	public static void init() {
 		toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.legobuild.guide_toggle", 71 /* GLFW_KEY_G */, KeyMapping.Category.GAMEPLAY));
-		overview = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.legobuild.guide_overview", 72 /* GLFW_KEY_H */, KeyMapping.Category.GAMEPLAY));
+		color = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.legobuild.guide_color", 86 /* GLFW_KEY_V */, KeyMapping.Category.GAMEPLAY));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			while (toggle.consumeClick()) ClientGuide.mode = (ClientGuide.mode + 1) % 3;
-			while (overview.consumeClick()) ClientGuide.overview = !ClientGuide.overview;
+			while (toggle.consumeClick()) ClientGuide.scope = (ClientGuide.scope + 1) % 4;
+			while (color.consumeClick()) ClientGuide.vivid = !ClientGuide.vivid;
 		});
 		ClientPlayNetworking.registerGlobalReceiver(GuideNet.SitePayload.TYPE, (p, ctx) -> ClientGuide.onSite(p));
 		ClientPlayNetworking.registerGlobalReceiver(GuideNet.ClearPayload.TYPE, (p, ctx) -> ClientGuide.clear());
