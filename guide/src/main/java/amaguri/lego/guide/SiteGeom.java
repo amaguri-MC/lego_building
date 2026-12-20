@@ -54,14 +54,9 @@ public record SiteGeom(int sizeX, int sizeZ, int sizeY3, int facing, int minX, i
 		return id.startsWith("brick_") || id.startsWith("plate_");
 	}
 
-	/** 向きをそろえる（左右対称なら 0/1、さらに正方形なら 0）。比較と表示の両方で使う。 */
+	/** 向きをそろえる（同じ形になる向きのうち一番小さい番号。PieceType.canonicalRot）。比較と表示の両方で使う。 */
 	public static int normRot(PieceType t, int rot) {
-		int r = Math.floorMod(rot, 4);
-		if (symmetric(t)) {
-			r &= 1;
-			if (t.w() == t.d()) r = 0;
-		}
-		return r;
+		return t.canonicalRot(Math.floorMod(rot, 4));
 	}
 
 	/**
