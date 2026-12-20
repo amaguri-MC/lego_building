@@ -150,7 +150,7 @@ public class IntegrationShotsClientGameTest implements FabricClientGameTest {
 			settleView(ctx, sp);
 			shot(ctx, "integ_5_eiffel_diag");
 
-			// ---- 崩れる瞬間: 脚を 1 本、途中の高さで消す ----
+			// ---- 崩れる瞬間: 脚を 3 本、途中の高さで消して 1 本だけ残す ----
 			look(sp, ex + (fe[0] - fe[1]) * 36, ge.y0() + 22, ez + (fe[1] + fe[0]) * 36, ex, ge.y0() + 20, ez);
 			settleView(ctx, sp);
 			int removed = sp.getServer().computeOnServer(server -> {
@@ -159,8 +159,8 @@ public class IntegrationShotsClientGameTest implements FabricClientGameTest {
 				int n = 0;
 				int lo = ge.oy3() + 10 * 3, hi = ge.oy3() + 17 * 3;
 				for (Piece p : s.pieces) {
-					// 脚 1 本（足あとの角の 1/4）の、この高さの部品
-					boolean inLeg = p.x() < ge.minX() + ge.fx() / 2 - 2 && p.z() < ge.minZ() + ge.fz() / 2 - 2;
+					// 脚 3 本（残す 1 本は足あとの角の 1/4）の、この高さの部品
+					boolean inLeg = !(p.x() >= ge.minX() + ge.fx() / 2 && p.z() >= ge.minZ() + ge.fz() / 2);
 					if (inLeg && p.y3() >= lo && p.y3() < hi) {
 						Piece w = LegoApi.WORLD.pieceAt(lv, p.x(), p.y3(), p.z());
 						if (w != null) {
