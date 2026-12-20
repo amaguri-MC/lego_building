@@ -59,7 +59,7 @@ public class PressScreen extends AbstractContainerScreen<PressMenu> {
 
 		// 枠の見出し
 		g.text(font, Component.translatable("legobuild.press.caption.input"), x + 8, y + 17, TEXT, false);
-		g.text(font, Component.translatable("legobuild.press.caption.color"), x + CHIP_X, y + 17, TEXT, false);
+		g.text(font, Component.translatable("legobuild.press.caption.color"), x + CHIP_X + 8, y + 17, TEXT, false);
 		g.text(font, Component.translatable("legobuild.press.caption.parts"), x + 8, y + 49, TEXT, false);
 		g.text(font, Component.translatable("legobuild.press.caption.output"), x + 150, y + 98, TEXT, false);
 
