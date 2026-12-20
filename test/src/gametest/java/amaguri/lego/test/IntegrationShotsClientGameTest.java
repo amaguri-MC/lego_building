@@ -129,26 +129,29 @@ public class IntegrationShotsClientGameTest implements FabricClientGameTest {
 			});
 			ctx.waitTicks(20);
 			checkProgress(sp, totalE, 0);
-			double de = 88;
-			// 正面
-			look(sp, ex + fe[0] * de, ge.y0() + hEif * 0.5, ez + fe[1] * de, ex, ge.y0() + hEif * 0.45, ez);
-			settleView(ctx, sp);
-			shot(ctx, "integ_5_eiffel_front");
-			// 斜め
-			look(sp, ex + (fe[0] - fe[1]) * de * 0.72, ge.y0() + hEif * 0.5, ez + (fe[1] + fe[0]) * de * 0.72, ex, ge.y0() + hEif * 0.45, ez);
-			settleView(ctx, sp);
-			shot(ctx, "integ_5_eiffel_diag");
+			// 遠いと霧で消えるので、画角を広げて近くから撮る
+			ctx.runOnClient(mc -> mc.options.fov().set(95));
+			ctx.waitTicks(150);
+			double de = 52;
 			// 足もとの近く
-			look(sp, ex + (fe[0] - fe[1]) * 34, ge.y0() + 6, ez + (fe[1] + fe[0]) * 34, ex, ge.y0() + 14, ez);
+			look(sp, ex + (fe[0] - fe[1]) * 30, ge.y0() + 6, ez + (fe[1] + fe[0]) * 30, ex, ge.y0() + 14, ez);
 			settleView(ctx, sp);
 			shot(ctx, "integ_5_eiffel_base");
 			// 上の方
-			look(sp, ex + (fe[0] - fe[1]) * 36, ge.y0() + hEif * 0.82, ez + (fe[1] + fe[0]) * 36, ex, ge.y0() + hEif * 0.82, ez);
+			look(sp, ex + (fe[0] - fe[1]) * 30, ge.y0() + hEif * 0.82, ez + (fe[1] + fe[0]) * 30, ex, ge.y0() + hEif * 0.82, ez);
 			settleView(ctx, sp);
 			shot(ctx, "integ_5_eiffel_top");
+			// 正面
+			look(sp, ex + fe[0] * de, ge.y0() + hEif * 0.5, ez + fe[1] * de, ex, ge.y0() + hEif * 0.47, ez);
+			settleView(ctx, sp);
+			shot(ctx, "integ_5_eiffel_front");
+			// 斜め
+			look(sp, ex + (fe[0] - fe[1]) * 38, ge.y0() + hEif * 0.5, ez + (fe[1] + fe[0]) * 38, ex, ge.y0() + hEif * 0.47, ez);
+			settleView(ctx, sp);
+			shot(ctx, "integ_5_eiffel_diag");
 
 			// ---- 崩れる瞬間: 脚を 1 本、途中の高さで消す ----
-			look(sp, ex + (fe[0] - fe[1]) * 78, ge.y0() + 30, ez + (fe[1] + fe[0]) * 78, ex, ge.y0() + 26, ez);
+			look(sp, ex + (fe[0] - fe[1]) * 36, ge.y0() + 22, ez + (fe[1] + fe[0]) * 36, ex, ge.y0() + 20, ez);
 			settleView(ctx, sp);
 			int removed = sp.getServer().computeOnServer(server -> {
 				ServerLevel lv = server.overworld();
