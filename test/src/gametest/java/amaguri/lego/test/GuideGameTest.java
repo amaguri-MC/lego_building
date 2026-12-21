@@ -468,58 +468,33 @@ public class GuideGameTest {
 		helper.succeed();
 	}
 
-	// ---------------- 組み方モード ----------------
+	// ---------------- 次の部品の矢印 ----------------
 
-	/** 自由 / 段ごと / 1個ずつ で、置ける・置けないが正しい。 */
+	/** 矢印の設定が保存→読み直しで残る。古い保存データ（組み方 build_mode が残り arrow が無い）も読めて矢印は「あり」。色ちがいは止める。 */
 	@GameTest
-	public void buildModes(GameTestHelper helper) {
+	public void arrowSetting(GameTestHelper helper) throws Exception {
 		Blueprint bp = sample();
-		Site s = new Site(bp, SiteGeom.of(bp, 0, 500, 60, 500), Site.PHASE_GUIDE);
+		Site s = new Site(bp, SiteGeom.of(bp, 1, 700, 60, 700), Site.PHASE_GUIDE);
 		s.recompute(List.of());
-		List<Piece> w = s.pieces;
-		// 0〜3 番は y3=0 の段、4 番以降に上の段がある
-		Piece p0 = w.get(0), p2 = w.get(2), p4 = w.get(4);
-		helper.assertTrue(p0.y3() == p2.y3() && p4.y3() > p0.y3(), "見本の段の前提が違う");
-		long id = 1;
-		// 自由: どれでも置ける（色ちがいだけ止める）。範囲内の設計図に無い部品も置ける
-		s.buildMode = Site.MODE_FREE;
-		helper.assertTrue(Sites.verdict(s, 4, p4.type(), p4.color(), true) == null, "自由: 上の段も置ける");
-		helper.assertTrue(Sites.verdict(s, 2, p2.type(), p2.color(), true) == null, "自由: 2 番も置ける");
-		helper.assertTrue(Sites.verdict(s, 2, p2.type(), LegoColor.BLACK, true) != null, "自由: 色ちがいは止める");
-		helper.assertTrue(Sites.verdict(s, -1, p2.type(), LegoColor.BLACK, true) == null, "自由: 範囲内の設計図に無い部品も置ける");
-		// 段ごと: 今の段（0 番の段）ならどれでも、上の段はだめ、範囲内の設計図に無い部品はだめ、範囲外は自由
-		s.buildMode = Site.MODE_LAYER;
-		helper.assertTrue(Sites.verdict(s, 2, p2.type(), p2.color(), true) == null, "段ごと: 今の段の 2 番は置ける");
-		helper.assertTrue(Sites.verdict(s, 4, p4.type(), p4.color(), true) != null, "段ごと: 上の段は置けない");
-		helper.assertTrue(Sites.verdict(s, -1, p2.type(), p2.color(), true) != null, "段ごと: 範囲内の設計図に無い部品は置けない");
-		helper.assertTrue(Sites.verdict(s, -1, p2.type(), p2.color(), false) == null, "段ごと: 範囲外は自由");
-		// 1個ずつ: 次（0 番）だけ
-		s.buildMode = Site.MODE_SINGLE;
-		helper.assertTrue(Sites.verdict(s, 0, p0.type(), p0.color(), true) == null, "1個ずつ: 次の 0 番は置ける");
-		helper.assertTrue(Sites.verdict(s, 2, p2.type(), p2.color(), true) != null, "1個ずつ: 2 番は置けない");
-		helper.assertTrue(Sites.verdict(s, -1, p0.type(), p0.color(), false) == null, "1個ずつ: 範囲外は自由");
-		// 段がそろうと次の段へ（段ごと）。崩れたら戻る
-		List<Piece> placed = new ArrayList<>();
-		for (int i = 0; i < w.size(); i++) {
-			if (w.get(i).y3() != p0.y3()) continue;
-			Piece g = w.get(i);
-			Piece q = new Piece(id++, g.type(), g.color(), g.x(), g.y3(), g.z(), g.rot());
-			placed.add(q);
-			s.onChanged(List.of(q), List.of());
-		}
-		s.buildMode = Site.MODE_LAYER;
-		helper.assertTrue(Sites.verdict(s, 4, p4.type(), p4.color(), true) == null, "段ごと: 下の段がそろえば上の段へ");
-		s.onChanged(List.of(), List.of(placed.get(0)));
-		helper.assertTrue(Sites.verdict(s, 4, p4.type(), p4.color(), true) != null, "段ごと: 崩れたら下の段に戻る");
-		helper.assertTrue(s.next() == 0, "次が戻る: " + s.next());
-		// 保存で組み方も戻る
-		s.buildMode = Site.MODE_SINGLE;
-		try {
-			Site r = amaguri.lego.guide.GuideData.saveAndLoad(s, null);
-			helper.assertTrue(r.buildMode == Site.MODE_SINGLE, "組み方が保存されない");
-		} catch (java.io.IOException e) {
-			throw new RuntimeException(e);
-		}
+		helper.assertTrue(s.arrow, "既定は矢印あり");
+		s.arrow = false;
+		Site r = amaguri.lego.guide.GuideData.saveAndLoad(s, null);
+		helper.assertTrue(r != null && !r.arrow, "矢印なしが保存されない");
+		s.arrow = true;
+		r = amaguri.lego.guide.GuideData.saveAndLoad(s, null);
+		helper.assertTrue(r != null && r.arrow, "矢印ありが保存されない");
+		// 古いデータ: arrow が無く build_mode=2（1個ずつ）が残っている
+		s.arrow = false;
+		Site old = amaguri.lego.guide.GuideData.saveAndLoad(s, null, t -> {
+			t.remove("arrow");
+			t.putInt("build_mode", 2);
+		});
+		helper.assertTrue(old != null && old.arrow && old.pieces.equals(s.pieces) && old.geom.equals(s.geom), "古い保存データが読めない");
+		// 置く順番の制限は無い（上の段・別の番号でも置ける）。色ちがいだけ止める
+		Piece p4 = s.pieces.get(4), p2 = s.pieces.get(2);
+		helper.assertTrue(Sites.verdict(s, 4, p4.type(), p4.color(), true) == null, "上の段も置ける");
+		helper.assertTrue(Sites.verdict(s, -1, p2.type(), p2.color(), true) == null, "範囲内の設計図に無い部品も置ける");
+		helper.assertTrue(Sites.verdict(s, 2, p2.type(), LegoColor.BLACK, true) != null, "色ちがいは止める");
 		helper.succeed();
 	}
 }

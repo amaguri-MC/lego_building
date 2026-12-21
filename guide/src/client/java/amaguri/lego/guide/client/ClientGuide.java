@@ -26,8 +26,8 @@ public final class ClientGuide {
 	static int scope = SCOPE_LAYER;
 	/** ガイドの色（V）: false ふつう / true くっきり（水色）。 */
 	static boolean vivid;
-	/** 組み方（サーバーから）。 */
-	static int buildMode;
+	/** 次の 1 個の目印を出すか（建設地の設定、サーバーから）。 */
+	static boolean arrow = true;
 	/** 候補の全体像（世界の座標）。 */
 	static List<Piece> candPieces = List.of();
 
@@ -70,7 +70,7 @@ public final class ClientGuide {
 		y0 = p.y0();
 		phase = p.phase();
 		flatten = p.flatten();
-		buildMode = p.buildMode();
+		arrow = p.arrow();
 		pieces = GuideNet.unpack(p.pieces());
 		done = BitSet.valueOf(p.done());
 		foreign = GuideNet.unpack(p.foreign());

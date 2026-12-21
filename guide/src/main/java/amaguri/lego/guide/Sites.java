@@ -234,7 +234,7 @@ public final class Sites {
 		s.takePendingDone();
 		s.takeForeignDirty();
 		return new GuideNet.SitePayload(dim, s.bp.id(), s.bp.name(), s.bp.sizeY3(), g.oy3(), g.minX(), g.minZ(), g.fx(), g.fz(),
-				g.y0(), s.phase, s.flattenPercent, s.buildMode, GuideNet.pack(s.pieces), s.doneBits().toLongArray(), GuideNet.pack(s.foreign()));
+				g.y0(), s.phase, s.flattenPercent, s.arrow, GuideNet.pack(s.pieces), s.doneBits().toLongArray(), GuideNet.pack(s.foreign()));
 	}
 
 	// ---- 吸着 ----
@@ -255,12 +255,12 @@ public final class Sites {
 		return s.raycast(eye.x, eye.y, eye.z, to.x, to.y, to.z, type, max2);
 	}
 
-	/** 組み方を変える（全員へ送り直す）。 */
-	public static boolean setBuildMode(ServerLevel level, int mode) {
+	/** 次の 1 個の目印（矢印など）の有無を変える（全員へ送り直す）。 */
+	public static boolean setArrow(ServerLevel level, boolean on) {
 		GuideData data = GuideData.get(level);
 		if (data.site == null) return false;
-		data.site.buildMode = mode;
-		data.buildMode = mode;
+		data.site.arrow = on;
+		data.arrow = on;
 		data.setDirty();
 		bump(level.dimension());
 		return true;
@@ -275,35 +275,14 @@ public final class Sites {
 	}
 
 	/**
-	 * 部品を置いてよいか。だめなら理由（アクションバーに出す文）、よければ null。
-	 * aimed: 視線が当たる同じ種類のガイド部品の番号（-1 なし）。inSite: 狙った点が建設地の範囲か。
-	 * 色ちがいはどのモードでも止める。段ごと: 今の段のガイド部品だけ。1個ずつ: 次の 1 個だけ。
-	 * 段ごと・1個ずつでは、範囲内に設計図に無い部品は置けない（範囲外は自由）。
+	 * 部品を置いてよいか。だめなら理由（アクションバーに出す文）、よければ null。置く順番の制限は無く、色ちがいだけ止める。
+	 * aimed: 視線が当たる同じ種類のガイド部品の番号（-1 なし）。
 	 */
 	public static Component verdict(Site s, int aimed, PieceType t, LegoColor c, boolean inSite) {
-		if (s == null || s.phase != Site.PHASE_GUIDE) return null;
-		boolean complete = s.next() >= s.total();
-		if (aimed >= 0) {
-			Piece g = s.pieces.get(aimed);
-			if (g.color() != c) return Component.translatable("legobuild.guide.color_mismatch", Names.color(g.color()));
-			if (complete) return null;
-			if (s.buildMode == Site.MODE_SINGLE && aimed != s.next()) return singleMsg(s);
-			if (s.buildMode == Site.MODE_LAYER && g.y3() != s.pieces.get(s.next()).y3()) return layerMsg();
-			return null;
-		}
-		if (s.buildMode != Site.MODE_FREE && inSite && !complete) {
-			return s.buildMode == Site.MODE_SINGLE ? singleMsg(s) : layerMsg();
-		}
+		if (s == null || s.phase != Site.PHASE_GUIDE || aimed < 0) return null;
+		Piece g = s.pieces.get(aimed);
+		if (g.color() != c) return Component.translatable("legobuild.guide.color_mismatch", Names.color(g.color()));
 		return null;
-	}
-
-	private static Component singleMsg(Site s) {
-		Piece n = s.pieces.get(s.next());
-		return Component.translatable("legobuild.guide.mode.single_next", Names.type(n.type()), Names.color(n.color()));
-	}
-
-	private static Component layerMsg() {
-		return Component.translatable("legobuild.guide.mode.layer_first");
 	}
 
 	/** プレイヤーの操作に対する判定（UseBlockCallback / snap 共通）。 */

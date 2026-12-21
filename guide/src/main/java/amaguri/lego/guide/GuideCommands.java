@@ -32,9 +32,11 @@ public final class GuideCommands {
 				.then(Commands.literal("progress").executes(GuideCommands::progress))
 				.then(Commands.literal("materials").executes(GuideCommands::materials))
 				.then(Commands.literal("mode").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-						.then(Commands.literal("free").executes(c -> mode(c, Site.MODE_FREE)))
-						.then(Commands.literal("layer").executes(c -> mode(c, Site.MODE_LAYER)))
-						.then(Commands.literal("single").executes(c -> mode(c, Site.MODE_SINGLE)))));
+						.executes(GuideCommands::showMode)
+						.then(Commands.literal("arrow")
+								.executes(GuideCommands::showMode)
+								.then(Commands.literal("on").executes(c -> arrow(c, true)))
+								.then(Commands.literal("off").executes(c -> arrow(c, false))))));
 	}
 
 	private static void ok(CommandContext<CommandSourceStack> c, Component m) {
@@ -148,13 +150,23 @@ public final class GuideCommands {
 		return s.doneCount();
 	}
 
-	private static int mode(CommandContext<CommandSourceStack> c, int m) {
-		if (!Sites.setBuildMode(c.getSource().getLevel(), m)) {
+	private static int showMode(CommandContext<CommandSourceStack> c) {
+		Site s = Sites.site(c.getSource().getLevel());
+		if (s == null) {
 			c.getSource().sendFailure(Component.translatable("legobuild.guide.no_site"));
 			return 0;
 		}
-		c.getSource().sendSuccess(() -> Component.translatable("legobuild.guide.mode.set",
-				Component.translatable("legobuild.guide.mode.name." + m)), true);
+		ok(c, Component.translatable("legobuild.guide.mode.show", Component.translatable(s.arrow ? "legobuild.guide.arrow.on" : "legobuild.guide.arrow.off")));
+		return s.arrow ? 1 : 0;
+	}
+
+	private static int arrow(CommandContext<CommandSourceStack> c, boolean on) {
+		if (!Sites.setArrow(c.getSource().getLevel(), on)) {
+			c.getSource().sendFailure(Component.translatable("legobuild.guide.no_site"));
+			return 0;
+		}
+		c.getSource().sendSuccess(() -> Component.translatable("legobuild.guide.mode.arrow_set",
+				Component.translatable(on ? "legobuild.guide.arrow.on" : "legobuild.guide.arrow.off")), true);
 		return 1;
 	}
 

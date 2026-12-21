@@ -175,6 +175,18 @@ public class GuideShotsClientGameTest implements FabricClientGameTest {
 				shot(ctx, "guide_7_scope_hidden_by_key");
 				ctx.getInput().pressKey(amaguri.lego.guide.client.GuideClient.toggleKey());
 				ctx.waitTicks(5);
+				// 次の部品の矢印 あり／なし（同じ位置から、/lego mode arrow）
+				view(sp, nx + 8, ny + 7, nz + 9, nx, ny, nz);
+				ctx.waitTicks(30);
+				sp.getConnection().waitForChunksRender(6000);
+				sp.getServer().runCommand("lego mode arrow on");
+				ctx.waitTicks(10);
+				shot(ctx, "guide_9_arrow_on");
+				sp.getServer().runCommand("lego mode arrow off");
+				ctx.waitTicks(10);
+				shot(ctx, "guide_9_arrow_off");
+				sp.getServer().runCommand("lego mode arrow on");
+				ctx.waitTicks(5);
 			}
 			// 保存→読み直しの前の様子
 			int[] b = sp.getServer().computeOnServer(server -> {

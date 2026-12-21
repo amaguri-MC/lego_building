@@ -49,13 +49,6 @@
  "legobuild.guide.type.slope_inv": "%s逆スロープ",
  "legobuild.guide.type.arch": "%sアーチ",
  "key.legobuild.guide_toggle": "ガイドの表示範囲",
- "legobuild.guide.mode.single_next": "1個ずつモード：次は %s %s",
- "legobuild.guide.mode.layer_first": "段ごとモード：まずこの段を完成させよう",
- "legobuild.guide.mode.set": "組み方を「%s」にしました",
- "legobuild.guide.mode.name.0": "自由",
- "legobuild.guide.mode.name.1": "段ごと",
- "legobuild.guide.mode.name.2": "1個ずつ",
- "legobuild.guide.hud.build": "組み方: %s",
  "key.legobuild.guide_color": "ガイドの色",
  "legobuild.guide.hud.scope.0": "表示: 段ごと（G）",
  "legobuild.guide.hud.scope.1": "表示: 1個ずつ（G）",
@@ -63,5 +56,11 @@
  "legobuild.guide.hud.scope.3": "表示: なし（G）",
  "legobuild.guide.hud.color.normal": "色: ふつう（V）",
  "legobuild.guide.hud.color.vivid": "色: くっきり（V）",
- "legobuild.guide.type_mismatch": "種類がちがう：%s（%s）が必要　※しゃがむと自由に置ける"
+ "legobuild.guide.type_mismatch": "種類がちがう：%s（%s）が必要　※しゃがむと自由に置ける",
+ "legobuild.guide.mode.show": "次の部品の矢印: %s（/lego mode arrow on|off で切替）",
+ "legobuild.guide.mode.arrow_set": "次の部品の矢印を「%s」にしました",
+ "legobuild.guide.arrow.on": "あり",
+ "legobuild.guide.arrow.off": "なし",
+ "legobuild.guide.hud.arrow.on": "矢印: あり",
+ "legobuild.guide.hud.arrow.off": "矢印: なし"
 }

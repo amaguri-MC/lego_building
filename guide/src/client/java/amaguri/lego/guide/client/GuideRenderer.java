@@ -145,7 +145,10 @@ final class GuideRenderer {
 		final List<Piece> fl = hidden || scope == ClientGuide.SCOPE_SINGLE ? List.of() : layer;
 		final List<Piece> fu = scope == ClientGuide.SCOPE_LAYER ? upper : List.of();
 		final List<Piece> ff = hidden ? List.of() : foreign;
+		// 次の 1 個の目印（黄色の太枠・矢印・光の柱・壁越しの透け）は建設地の設定（/lego mode arrow）で出し入れ
+		final boolean mark = ClientGuide.arrow;
 		final Piece fnn = hidden ? null : next;
+		final boolean singleNoMark = !mark && scope == ClientGuide.SCOPE_SINGLE;
 		double time = (System.currentTimeMillis() % 100000L) / 1000.0;
 		float pulse = (float) (0.5 + 0.5 * Math.sin(time * Math.PI * 2 / 1.1));
 		// ゆっくりの明滅（2.4 秒）
@@ -163,13 +166,19 @@ final class GuideRenderer {
 				drawPiece(o, p, argb(rgb, faceAlpha((vivid ? 0.2f : 0.1f) * boost(p, cx, cy, cz))), 0, false);
 			}
 			for (Piece p : fl) {
-				if (fnn != null && p.id() == fnn.id()) continue;
+				if (mark && fnn != null && p.id() == fnn.id()) continue;
 				float b = boost(p, cx, cy, cz);
 				o.thick = b;
 				drawPiece(o, p, layerFill(p, vivid, slow, b), layerEdge(vivid, slow), true);
 				o.thick = 1;
 			}
-			if (fnn != null) {
+			if (fnn != null && singleNoMark) {
+				float b = boost(fnn, cx, cy, cz);
+				o.thick = b;
+				drawPiece(o, fnn, layerFill(fnn, vivid, slow, b), layerEdge(vivid, slow), true);
+				o.thick = 1;
+			}
+			if (fnn != null && mark) {
 				float b = boost(fnn, cx, cy, cz);
 				int rgb = vivid ? VIVID_RGB : lighten(fnn.color().rgb(), 0.45f + 0.2f * pulse);
 				o.thick = b * 1.9f;
@@ -185,7 +194,7 @@ final class GuideRenderer {
 			}
 		});
 		// 次の 1 個は壁を透かしても薄く見える（深度テストなし）
-		if (fnn != null) {
+		if (fnn != null && mark) {
 			ctx.submitNodeCollector().submitCustomGeometry(ps, RenderTypes.textBackgroundSeeThrough(), (pose, vc) -> {
 				Out o = new Out(pose, vc, cx, cy, cz);
 				o.light = true;

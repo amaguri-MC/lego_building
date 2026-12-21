@@ -35,15 +35,16 @@ public final class GuideData extends SavedData {
 	List<String> typeTable = List.of(), colorTable = List.of();
 	/** 設計図の部品（設計図の座標）。1 個 6 つ: 種類の表の番号, 色の表の番号, x, y3, z, rot。 */
 	int[] pieces = new int[0];
-	int facing, minX, y0, minZ, phase, buildMode;
+	int facing, minX, y0, minZ, phase;
+	boolean arrow = true;
 	/** 実行時の建設地。 */
 	Site site;
 
 	public GuideData() {}
 
 	private GuideData(String legacyJson, String bpId, String bpName, List<Integer> size, List<String> typeTable, List<String> colorTable,
-			int[] pieces, int facing, int minX, int y0, int minZ, int phase, int buildMode) {
-		this.buildMode = buildMode;
+			int[] pieces, int facing, int minX, int y0, int minZ, int phase, boolean arrow) {
+		this.arrow = arrow;
 		this.facing = facing;
 		this.minX = minX;
 		this.y0 = y0;
@@ -59,7 +60,7 @@ public final class GuideData extends SavedData {
 			if (bp != null) {
 				fill(bp);
 				site = new Site(bp, SiteGeom.of(bp, facing, minX, y0, minZ), phase);
-				site.buildMode = buildMode;
+				site.arrow = arrow;
 				Blueprint now = Blueprints.get(bp.id());
 				if (now != null && !now.toJson().equals(bp.toJson())) {
 					LOG.info("設計図 {} はファイルが変わっているが、建設地は保存した中身で続ける", bp.id());
@@ -120,7 +121,7 @@ public final class GuideData extends SavedData {
 			Codec.INT.optionalFieldOf("y0", 0).forGetter(d -> d.y0),
 			Codec.INT.optionalFieldOf("min_z", 0).forGetter(d -> d.minZ),
 			Codec.INT.optionalFieldOf("phase", 0).forGetter(d -> d.phase),
-			Codec.INT.optionalFieldOf("build_mode", 0).forGetter(d -> d.site == null ? d.buildMode : d.site.buildMode)
+			Codec.BOOL.optionalFieldOf("arrow", true).forGetter(d -> d.site == null ? d.arrow : d.site.arrow)
 	).apply(i, GuideData::new));
 
 	/** 同じ次元には同じ SavedDataType を使う（作り直すと別物扱いになる）。 */
@@ -152,7 +153,7 @@ public final class GuideData extends SavedData {
 			y0 = s.geom.y0();
 			minZ = s.geom.minZ();
 			phase = s.phase;
-			buildMode = s.buildMode;
+			arrow = s.arrow;
 		}
 		setDirty();
 	}
@@ -162,10 +163,16 @@ public final class GuideData extends SavedData {
 	 * 返り値は読み直した建設地（読めなければ null）。bytes[0] に書いたバイト数を入れる。
 	 */
 	public static Site saveAndLoad(Site s, int[] bytes) throws java.io.IOException {
+		return saveAndLoad(s, bytes, null);
+	}
+
+	/** テスト用: edit で保存した中身（"data" の CompoundTag）を書き換えてから読む（古い保存データの再現）。 */
+	public static Site saveAndLoad(Site s, int[] bytes, java.util.function.Consumer<net.minecraft.nbt.CompoundTag> edit) throws java.io.IOException {
 		GuideData d = new GuideData();
 		d.set(s);
 		net.minecraft.nbt.CompoundTag root = new net.minecraft.nbt.CompoundTag();
 		root.put("data", CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, d).getOrThrow());
+		if (edit != null && root.get("data") instanceof net.minecraft.nbt.CompoundTag dt) edit.accept(dt);
 		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
 		net.minecraft.nbt.NbtIo.writeCompressed(root, out);
 		if (bytes != null && bytes.length > 0) bytes[0] = out.size();

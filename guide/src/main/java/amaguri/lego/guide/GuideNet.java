@@ -49,18 +49,18 @@ public final class GuideNet {
 
 	/** 建設地の全部。pieces は世界の座標（pack 形式）。phase: 0 整地中 / 1 ガイド。 */
 	public record SitePayload(String dim, String bpId, String name, int sizeY3, int oy3, int minX, int minZ, int fx, int fz,
-			int y0, int phase, int flatten, int buildMode, int[] pieces, long[] done, int[] foreign) implements CustomPacketPayload {
+			int y0, int phase, int flatten, boolean arrow, int[] pieces, long[] done, int[] foreign) implements CustomPacketPayload {
 		public static final Type<SitePayload> TYPE = typeOf("guide_site");
 		public static final StreamCodec<RegistryFriendlyByteBuf, SitePayload> CODEC = StreamCodec.of(
 				(b, p) -> {
 					b.writeUtf(p.dim); b.writeUtf(p.bpId); b.writeUtf(p.name);
 					b.writeVarInt(p.sizeY3); b.writeVarInt(p.oy3); b.writeVarInt(p.minX); b.writeVarInt(p.minZ);
 					b.writeVarInt(p.fx); b.writeVarInt(p.fz); b.writeVarInt(p.y0); b.writeVarInt(p.phase); b.writeVarInt(p.flatten);
-					b.writeVarInt(p.buildMode);
+					b.writeBoolean(p.arrow);
 					b.writeVarIntArray(p.pieces); b.writeLongArray(p.done); b.writeVarIntArray(p.foreign);
 				},
 				b -> new SitePayload(b.readUtf(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
-						b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+						b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean(),
 						b.readVarIntArray(), b.readLongArray(), b.readVarIntArray()));
 		@Override public Type<SitePayload> type() { return TYPE; }
 	}

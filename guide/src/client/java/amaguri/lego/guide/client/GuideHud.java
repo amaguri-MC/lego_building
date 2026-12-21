@@ -74,8 +74,7 @@ final class GuideHud implements HudElement {
 			if (ClientGuide.phase == 1) {
 				String m = Component.translatable("legobuild.guide.hud.scope." + ClientGuide.scope).getString()
 						+ "  " + Component.translatable(ClientGuide.vivid ? "legobuild.guide.hud.color.vivid" : "legobuild.guide.hud.color.normal").getString()
-						+ (ClientGuide.buildMode != 0 ? "  " + Component.translatable("legobuild.guide.hud.build",
-								Component.translatable("legobuild.guide.mode.name." + ClientGuide.buildMode)).getString() : "");
+						+ "  " + Component.translatable(ClientGuide.arrow ? "legobuild.guide.hud.arrow.on" : "legobuild.guide.hud.arrow.off").getString();
 				g.pose().pushMatrix();
 				g.pose().translate(x, y - 1);
 				g.pose().scale(0.75f, 0.75f);
