@@ -252,7 +252,27 @@ public final class Sites {
 			double d = hit.distanceTo(eye) + 0.01;
 			max2 = Math.min(max2, d * d);
 		}
-		return s.raycast(eye.x, eye.y, eye.z, to.x, to.y, to.z, type, max2);
+		// 手前にある上の段のガイドに邪魔されないよう、「今すぐ支えのある（下にポッチか基礎板がある）」部品を優先する
+		int[] hits = s.raycastAll(eye.x, eye.y, eye.z, to.x, to.y, to.z, type, max2);
+		if (hits.length == 0) return -1;
+		ServerLevel level = (ServerLevel) player.level();
+		int floor = s.floorY3();
+		for (int i : hits) {
+			if (supported(level, s.pieces.get(i), floor)) return i;
+		}
+		return hits[0];
+	}
+
+	/** その部品の底の接続マスのどれかが、基礎板（設計図の一番下）か、既に置かれた部品のポッチの上にあるか。 */
+	static boolean supported(ServerLevel level, Piece p, int floorY3) {
+		if (p.y3() <= floorY3) return true;
+		if (LegoApi.WORLD == null) return false;
+		int[] b = p.worldBottomCells();
+		for (int k = 0; k < b.length; k += 3) {
+			Piece below = LegoApi.WORLD.pieceAt(level, b[k], b[k + 1] - 1, b[k + 2]);
+			if (below != null && below.topY3() == p.y3() && below.hasStudAt(b[k], b[k + 2])) return true;
+		}
+		return false;
 	}
 
 	/** 次の 1 個の目印（矢印など）の有無を変える（全員へ送り直す）。 */

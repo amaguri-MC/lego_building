@@ -201,6 +201,32 @@ public final class Site {
 		return best;
 	}
 
+	/** raycast と同じ判定で、当たった部品の番号を近い順に全部返す。 */
+	public int[] raycastAll(double fx, double fy, double fz, double tx, double ty, double tz, PieceType type, double maxDist2) {
+		java.util.ArrayList<double[]> hits = new java.util.ArrayList<>();
+		double dx = tx - fx, dy = ty - fy, dz = tz - fz;
+		for (int i = done.nextClearBit(0); i < pieces.size(); i = done.nextClearBit(i + 1)) {
+			Piece p = pieces.get(i);
+			if (type != null && p.type() != type) continue;
+			double t = slab(fx, fy, fz, dx, dy, dz, p.x(), p.y3() / 3.0, p.z(), p.x() + p.sx(), p.topY3() / 3.0, p.z() + p.sz());
+			if (t < 0) continue;
+			double hx = dx * t, hy = dy * t, hz = dz * t;
+			double d2 = hx * hx + hy * hy + hz * hz;
+			if (d2 <= maxDist2) hits.add(new double[] {d2, i});
+		}
+		hits.sort((a, b) -> Double.compare(a[0], b[0]));
+		int[] r = new int[hits.size()];
+		for (int k = 0; k < r.length; k++) r[k] = (int) hits.get(k)[1];
+		return r;
+	}
+
+	/** 設計図の一番下の段（基礎板の上面）の y3。 */
+	public int floorY3() {
+		int m = Integer.MAX_VALUE;
+		for (Piece p : pieces) m = Math.min(m, p.y3());
+		return m;
+	}
+
 	/** 線分と箱の交差（入る t、0〜1）。当たらなければ -1。始点が箱の中なら 0。 */
 	static double slab(double ox, double oy, double oz, double dx, double dy, double dz,
 			double x0, double y0, double z0, double x1, double y1, double z1) {
