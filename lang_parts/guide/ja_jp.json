@@ -19,7 +19,7 @@
  "legobuild.guide.progress.flatten": "%s: 整地中 %s%%",
  "legobuild.guide.materials.header": "残りの部品 %s 個（%s 種類）",
  "legobuild.guide.materials.entry": "  %s（%s） ×%s",
- "legobuild.guide.color_mismatch": "色がちがう：%sが必要",
+ "legobuild.guide.color_mismatch": "色がちがう：%sが必要　※しゃがむと自由に置ける",
  "legobuild.guide.hud.progress": "%s / %s（%s%%）",
  "legobuild.guide.hud.next": "次 %s",
  "legobuild.guide.hud.layer": "段 %s / %s",

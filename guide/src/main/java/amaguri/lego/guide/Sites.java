@@ -289,8 +289,9 @@ public final class Sites {
 	static Component verdict(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit) {
 		Site s = site(player.level());
 		if (s == null || s.phase != Site.PHASE_GUIDE) return null;
+		if (player.isShiftKeyDown()) return null; // しゃがむとガイドを無視して自由に置ける（色・種類の判定もしない）
 		int a = aimed(player, type, hit);
-		if (a < 0 && !player.isShiftKeyDown()) {
+		if (a < 0) {
 			// 種類のちがう部品のガイドを狙っている → 何も起きないと分かりにくいので理由を出す（しゃがむと無視して自由に置ける）
 			int any = aimed(player, null, hit);
 			if (any >= 0 && !s.isDone(any)) {
@@ -305,6 +306,7 @@ public final class Sites {
 		@Override
 		public Piece snap(ServerPlayer player, PieceType type, LegoColor color, Vec3 hit, BlockPos clicked) {
 			if (player == null || type == null) return null;
+			if (player.isShiftKeyDown()) return null; // しゃがみ中は吸着しない（自由に置く）
 			Component why = verdict(player, type, color, hit);
 			if (why != null) {
 				player.sendOverlayMessage(why);
